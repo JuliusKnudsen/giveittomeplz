@@ -18,7 +18,8 @@ Direction:
 - Must run in a container: `app/Dockerfile` (Next.js `output: "standalone"`, port 8080) and `app/docker-compose.yml`.
 - npm is the package manager. On Windows PowerShell use `npm.cmd`/`npx.cmd` (script execution is disabled).
 - Validate all input on the server (e.g. Zod). Keep business logic and database access in server code behind a thin data layer so the database can be swapped.
-- Database: not decided yet (Firestore vs Cloud SQL Postgres, see discussion).
+- Database: Google Cloud Firestore (decided). Access it only from server code (Next.js route handlers/server actions) via the Firebase Admin SDK, behind a thin data layer (`repository` module) so it can be swapped later. Firestore security rules deny all direct client access. Use transactions for reservations so an item can only be reserved once. Keep reserver identity out of anything returned to the list owner by default.
+- Local development uses the Firebase Emulator Suite (Firestore and Auth), never the production project.
 - Auth: only list creators log in; visitors reserve items without an account.
 - Next.js here is a new major version: read `app/node_modules/next/dist/docs/` before writing Next.js code (see `app/AGENTS.md`).
 
