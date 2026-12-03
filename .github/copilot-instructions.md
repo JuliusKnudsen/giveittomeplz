@@ -14,14 +14,22 @@ Direction:
 
 # Decided Stack
 
-- App lives in `app/`: Next.js (App Router) + React + TypeScript on Node.js, Tailwind CSS. Frontend and API routes in one project.
+- App lives in `app/`: Next.js (App Router) + React + TypeScript on Node.js, Tailwind CSS (hand-written utility classes in `globals.css`, no component library yet). Frontend and API routes in one project. UI language is Danish.
 - Must run in a container: `app/Dockerfile` (Next.js `output: "standalone"`, port 8080) and `app/docker-compose.yml`.
-- npm is the package manager. On Windows PowerShell use `npm.cmd`/`npx.cmd` (script execution is disabled).
-- Validate all input on the server (e.g. Zod). Keep business logic and database access in server code behind a thin data layer so the database can be swapped.
-- Database: Google Cloud Firestore (decided). Access it only from server code (Next.js route handlers/server actions) via the Firebase Admin SDK, behind a thin data layer (`repository` module) so it can be swapped later. Firestore security rules deny all direct client access. Use transactions for reservations so an item can only be reserved once. Keep reserver identity out of anything returned to the list owner by default.
-- Local development uses the Firebase Emulator Suite (Firestore and Auth), never the production project.
-- Auth: only list creators log in; visitors reserve items without an account.
+- npm is the package manager. On Windows PowerShell use `npm.cmd`/`npx.cmd` (script execution is disabled). Node, Git and a JDK were installed via winget; the JDK is at `C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot\bin` and may need adding to PATH for the Firestore emulator.
+- Cache Components is deliberately off (`next.config.ts`); public pages use `export const dynamic = "force-dynamic"`.
+- Validate all input on the server with Zod (`src/lib/domain.ts`). Keep business logic and database access in server code behind the `Repository` interface (`src/lib/repository`) so the database can be swapped. Never import Firebase Admin outside `src/lib/server` and `src/lib/repository`.
+- Database: Google Cloud Firestore (decided). Layout: `lists/{listId}` with a `wishes/{wishId}` subcollection. Access only from server code via the Firebase Admin SDK. Firestore security rules deny all direct client access. Reservations use transactions so a wish can only be reserved once. `DATA_BACKEND=memory` (default outside production) uses an in-memory repository.
+- Reservation privacy: the owner API (`toOwnerWish`) must never include reservation data; visitors get `toPublicWish` (no token hash). Reservers undo with a secret token kept in their browser (`x-reservation-token`), stored hashed.
+- Auth: only list creators log in (Firebase Auth, ID token as `Authorization: Bearer`). Visitors reserve without an account. `AUTH_MODE=dev` + `NEXT_PUBLIC_AUTH_MODE=dev` enables a local-only dev login and is ignored when `NODE_ENV=production`.
+- Local development uses the Firebase Emulator Suite (Firestore and Auth), never the production project. The `demo-giveittomeplz` project id is emulator-only.
+- Tests: `npm test` (Vitest). `npm run test:emulator` also runs the repository contract tests against the Firestore emulator. Run both when changing the repository layer.
 - Next.js here is a new major version: read `app/node_modules/next/dist/docs/` before writing Next.js code (see `app/AGENTS.md`).
+
+# Status
+
+Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests.
+Not done yet: rate limiting on public endpoints, Firebase project + deployment, custom domain, Gemini features (gift ideas, auto-fill from link), Open Graph preview images, e2e (Playwright) tests, CI, LICENSE file (MIT planned).
 
 # Project Preferences
 
