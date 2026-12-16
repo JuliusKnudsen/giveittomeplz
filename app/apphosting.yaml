@@ -31,20 +31,28 @@ env:
   - variable: TRUSTED_PROXY_HOPS
     value: "2"
 
-  # TODO after creating the Firebase project (Project settings > Your apps > Web app). These are public values.
-  # - variable: NEXT_PUBLIC_FIREBASE_API_KEY
-  #   value: ...
-  #   availability: [BUILD, RUNTIME]
-  # - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
-  #   value: ...
-  #   availability: [BUILD, RUNTIME]
-  # - variable: NEXT_PUBLIC_FIREBASE_APP_ID
-  #   value: ...
-  #   availability: [BUILD, RUNTIME]
+  # Public Firebase web config (it ships in every page, so it is safe to keep in the repo).
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: AIzaSyByi3m4AUgD_Wf3_nZd2UBXyOTb-5ajLno
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: giveittomeplz
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: 1:1088080552319:web:f7a03132bb641a9ecf3a4a
+    availability:
+      - BUILD
+      - RUNTIME
   # Visitor statistics (Google Analytics). Setting this turns on the cookie banner; nothing loads before consent.
-  # - variable: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
-  #   value: G-XXXXXXXXXX
-  #   availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+    value: G-SXJMYPZCNT
+    availability:
+      - BUILD
+      - RUNTIME
 
   # Optional features. Secrets must live in Secret Manager (firebase apphosting:secrets:set NAME).
   # - variable: GEMINI_API_KEY
