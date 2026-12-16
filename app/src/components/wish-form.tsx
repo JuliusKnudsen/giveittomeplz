@@ -9,6 +9,7 @@ export interface WishFormValues {
   imageUrl: string;
   price: number | null;
   note: string;
+  priority: "normal" | "high";
 }
 
 export function WishForm({
@@ -27,6 +28,7 @@ export function WishForm({
   const [imageUrl, setImageUrl] = useState(initial?.imageUrl ?? "");
   const [price, setPrice] = useState(initial?.price?.toString() ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [extraWanted, setExtraWanted] = useState(initial?.priority === "high");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,13 +37,21 @@ export function WishForm({
     setBusy(true);
     setError(null);
     try {
-      await onSubmit({ title, url, imageUrl, price: price === "" ? null : Number(price), note });
+      await onSubmit({
+        title,
+        url,
+        imageUrl,
+        price: price === "" ? null : Number(price),
+        note,
+        priority: extraWanted ? "high" : "normal",
+      });
       if (!initial) {
         setTitle("");
         setUrl("");
         setImageUrl("");
         setPrice("");
         setNote("");
+        setExtraWanted(false);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Kunne ikke gemme ønsket.");
@@ -82,6 +92,15 @@ export function WishForm({
         </label>
         <input id="wish-note" className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="fx størrelse M, farve sort" />
       </div>
+      <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:col-span-2">
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-amber-500"
+          checked={extraWanted}
+          onChange={(e) => setExtraWanted(e.target.checked)}
+        />
+        <span>⭐ Jeg ønsker mig den her ekstra meget</span>
+      </label>
       <div className="flex items-center gap-2 sm:col-span-2">
         <button type="submit" className="btn-primary" disabled={busy}>
           {submitLabel}

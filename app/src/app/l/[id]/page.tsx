@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicWishes } from "@/components/public-wishes";
 import { toPublicWish } from "@/lib/domain";
@@ -14,7 +15,10 @@ async function loadList(id: string) {
   const repository = getRepository();
   const list = await repository.getList(id);
   if (!list || list.visibility === "private") return null;
-  return { list, wishes: await repository.listWishes(id) };
+  const [wishes, profile] = await Promise.all([repository.listWishes(id), repository.getProfile(list.ownerId)]);
+  // Starred wishes first; the sort is stable, so the owner's order is kept within each group.
+  wishes.sort((a, b) => Number(b.priority === "high") - Number(a.priority === "high"));
+  return { list, wishes, profile };
 }
 
 export async function generateMetadata({ params }: PageProps<"/l/[id]">): Promise<Metadata> {
@@ -33,11 +37,16 @@ export default async function PublicListPage({ params }: PageProps<"/l/[id]">) {
   const data = await loadList(id);
   if (!data) notFound();
 
-  const { list, wishes } = data;
+  const { list, wishes, profile } = data;
 
   return (
     <div className="space-y-6">
       <header>
+        {profile && (
+          <Link href={`/u/${profile.id}`} className="text-sm text-stone-500 hover:text-stone-800">
+            Ønskeliste fra <span className="font-medium underline">{profile.displayName}</span>
+          </Link>
+        )}
         <h1 className="text-3xl font-bold tracking-tight">{list.title}</h1>
         {list.occasionDate && <p className="mt-1 text-stone-500">📅 {formatDate(list.occasionDate)}</p>}
         {list.description && <p className="mt-3 whitespace-pre-line text-stone-700">{list.description}</p>}

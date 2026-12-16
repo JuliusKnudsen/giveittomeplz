@@ -1,24 +1,41 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { newId, secretMatches } from "../ids";
+import { normalizeName } from "../domain";
 import type {
   CancelResult,
   ListInput,
   ListPatch,
+  Profile,
   Reservation,
   ReserveResult,
+  TipsByMonth,
   Wish,
-  WishInput,
+  WishCreate,
   WishList,
-  WishPatch,
+  WishUpdate,
 } from "../domain";
+import {
+  applyWishUpdate,
+  byName,
+  newProfileDoc,
+  newWishFields,
+  toProfile,
+  withWishDefaults,
+  type ProfileDoc,
+  type WishFields,
+} from "./shared";
 import type { Repository } from "./types";
 
 const now = () => new Date().toISOString();
 
 type ListDoc = Omit<WishList, "id">;
-type WishDoc = Omit<Wish, "id" | "listId">;
 
-/** Firestore layout: lists/{listId} with a wishes/{wishId} subcollection. */
+/**
+ * Firestore layout:
+ *   lists/{listId}/wishes/{wishId}
+ *   profiles/{uid}            (only people who opted in to being found)
+ *   config/funding            ({ tips: { "YYYY-MM": amount } })
+ */
 export class FirestoreRepository implements Repository {
   constructor(private readonly db: Firestore) {}
 
@@ -30,13 +47,16 @@ export class FirestoreRepository implements Repository {
     return this.listRef(listId).collection("wishes").doc(wishId);
   }
 
+  private profileRef(uid: string) {
+    return this.db.collection("profiles").doc(uid);
+  }
+
   private toList(id: string, data: FirebaseFirestore.DocumentData): WishList {
     return { id, ...(data as ListDoc) };
   }
 
   private toWish(listId: string, id: string, data: FirebaseFirestore.DocumentData): Wish {
-    const doc = data as WishDoc;
-    return { id, listId, ...doc, reservation: doc.reservation ?? null };
+    return { id, listId, ...withWishDefaults(data as Partial<WishFields>) };
   }
 
   async createList(ownerId: string, input: ListInput): Promise<WishList> {
@@ -67,6 +87,17 @@ export class FirestoreRepository implements Repository {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  async listPublicListsByOwner(ownerId: string): Promise<WishList[]> {
+    const snapshot = await this.db
+      .collection("lists")
+      .where("ownerId", "==", ownerId)
+      .where("visibility", "==", "public")
+      .get();
+    return snapshot.docs
+      .map((doc) => this.toList(doc.id, doc.data()))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
   async updateList(id: string, patch: ListPatch): Promise<WishList | null> {
     const ref = this.listRef(id);
     return this.db.runTransaction(async (tx) => {
@@ -86,21 +117,10 @@ export class FirestoreRepository implements Repository {
     return true;
   }
 
-  async addWish(listId: string, input: WishInput): Promise<Wish | null> {
+  async addWish(listId: string, input: WishCreate): Promise<Wish | null> {
     if (!(await this.listRef(listId).get()).exists) return null;
-    const timestamp = now();
     const id = newId();
-    const doc: WishDoc = {
-      title: input.title,
-      url: input.url,
-      imageUrl: input.imageUrl,
-      price: input.price,
-      note: input.note,
-      position: Date.now(),
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      reservation: null,
-    };
+    const doc = newWishFields(input, now());
     await this.wishRef(listId, id).create(doc);
     return { id, listId, ...doc };
   }
@@ -115,14 +135,14 @@ export class FirestoreRepository implements Repository {
     return snapshot.docs.map((doc) => this.toWish(listId, doc.id, doc.data()));
   }
 
-  async updateWish(listId: string, wishId: string, patch: WishPatch): Promise<Wish | null> {
+  async updateWish(listId: string, wishId: string, patch: WishUpdate): Promise<Wish | null> {
     const ref = this.wishRef(listId, wishId);
     return this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) return null;
-      const updated: WishDoc = { ...(snapshot.data() as WishDoc), ...patch, updatedAt: now() };
+      const updated = applyWishUpdate(withWishDefaults(snapshot.data() as Partial<WishFields>), patch, now());
       tx.set(ref, updated);
-      return this.toWish(listId, wishId, updated);
+      return { id: wishId, listId, ...updated };
     });
   }
 
@@ -145,7 +165,7 @@ export class FirestoreRepository implements Repository {
     return this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) return "not_found";
-      if ((snapshot.data() as WishDoc).reservation) return "already_reserved";
+      if ((snapshot.data() as WishFields).reservation) return "already_reserved";
       const value: Reservation = { ...reservation, reservedAt: now() };
       tx.update(ref, { reservation: value });
       return "ok";
@@ -157,11 +177,71 @@ export class FirestoreRepository implements Repository {
     return this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) return "not_found";
-      const reservation = (snapshot.data() as WishDoc).reservation;
+      const reservation = (snapshot.data() as WishFields).reservation;
       if (!reservation) return "not_reserved";
       if (!secretMatches(secret, reservation.tokenHash)) return "forbidden";
       tx.update(ref, { reservation: null });
       return "ok";
     });
+  }
+
+  async getProfile(uid: string): Promise<Profile | null> {
+    const snapshot = await this.profileRef(uid).get();
+    return snapshot.exists ? toProfile(uid, snapshot.data() as ProfileDoc) : null;
+  }
+
+  async upsertProfile(uid: string, displayName: string): Promise<Profile> {
+    const ref = this.profileRef(uid);
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      const existing = snapshot.exists ? (snapshot.data() as ProfileDoc) : undefined;
+      const doc = newProfileDoc(displayName, existing?.createdAt, now());
+      tx.set(ref, doc);
+      return toProfile(uid, doc);
+    });
+  }
+
+  async deleteProfile(uid: string): Promise<boolean> {
+    const ref = this.profileRef(uid);
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) return false;
+      tx.delete(ref);
+      return true;
+    });
+  }
+
+  async searchProfiles(query: string, limit: number): Promise<Profile[]> {
+    const normalized = normalizeName(query);
+    if (!normalized) return [];
+
+    const profiles = this.db.collection("profiles");
+    const queries = [
+      profiles
+        .where("nameLower", ">=", normalized)
+        .where("nameLower", "<=", `${normalized}\uf8ff`)
+        .orderBy("nameLower")
+        .limit(limit)
+        .get(),
+    ];
+    // The start of any word in the name also matches (e.g. the surname).
+    if (!normalized.includes(" ")) {
+      queries.push(profiles.where("tokens", "array-contains", normalized).limit(limit).get());
+    }
+
+    const found = new Map<string, Profile>();
+    for (const snapshot of await Promise.all(queries)) {
+      for (const doc of snapshot.docs) found.set(doc.id, toProfile(doc.id, doc.data() as ProfileDoc));
+    }
+    return [...found.values()].sort(byName).slice(0, limit);
+  }
+
+  async getTips(): Promise<TipsByMonth> {
+    const snapshot = await this.db.collection("config").doc("funding").get();
+    return ((snapshot.data() as { tips?: TipsByMonth } | undefined)?.tips ?? {}) as TipsByMonth;
+  }
+
+  async setTip(month: string, amount: number): Promise<void> {
+    await this.db.collection("config").doc("funding").set({ tips: { [month]: amount } }, { merge: true });
   }
 }

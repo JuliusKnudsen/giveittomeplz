@@ -25,7 +25,7 @@ const optionalDate = z
 
 const price = z.number().finite().min(0).max(10_000_000);
 
-export const visibilitySchema = z.enum(["unlisted", "private"]);
+export const visibilitySchema = z.enum(["unlisted", "public", "private"]);
 export type Visibility = z.infer<typeof visibilitySchema>;
 
 export const listInputSchema = z.object({
@@ -46,12 +46,17 @@ export const listPatchSchema = z
   .partial();
 export type ListPatch = z.infer<typeof listPatchSchema>;
 
+export const prioritySchema = z.enum(["normal", "high"]);
+export type Priority = z.infer<typeof prioritySchema>;
+
 export const wishInputSchema = z.object({
   title: z.string().trim().min(1).max(150),
   url: optionalUrl,
   imageUrl: optionalUrl,
   price: price.nullish().transform((value) => value ?? null),
   note: z.string().trim().max(500).default(""),
+  priority: prioritySchema.default("normal"),
+  autoPrice: z.boolean().default(false),
 });
 export type WishInput = z.infer<typeof wishInputSchema>;
 
@@ -62,9 +67,62 @@ export const wishPatchSchema = z
     imageUrl: optionalUrl,
     price: price.nullable(),
     note: z.string().trim().max(500),
+    priority: prioritySchema,
+    autoPrice: z.boolean(),
   })
   .partial();
 export type WishPatch = z.infer<typeof wishPatchSchema>;
+
+/** Where a wish's price came from. Automatic prices are estimates and are labelled as such. */
+export interface PriceInfo {
+  source: "manual" | "link" | "search";
+  store: string | null;
+  sourceUrl: string | null;
+  checkedAt: string;
+}
+
+/** Server-side extras that clients cannot set directly. */
+export type WishCreate = WishInput & { priceInfo?: PriceInfo | null };
+export type WishUpdate = WishPatch & { priceInfo?: PriceInfo | null };
+
+export const profileInputSchema = z.object({
+  displayName: z.string().trim().min(2).max(50),
+});
+export type ProfileInput = z.infer<typeof profileInputSchema>;
+
+/** A profile exists only when its owner opted in to being found by name. */
+export interface Profile {
+  id: string;
+  displayName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Lower-cased, whitespace-collapsed form used for prefix search. */
+export function normalizeName(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLocaleLowerCase("da");
+}
+
+/** Every prefix (2+ letters) of every word of a name, so "knuds" finds "Anders Knudsen". */
+export function nameTokens(name: string): string[] {
+  const tokens = new Set<string>();
+  for (const word of normalizeName(name).split(" ").filter(Boolean)) {
+    for (let length = MIN_SEARCH_LENGTH; length <= word.length; length++) tokens.add(word.slice(0, length));
+  }
+  return [...tokens];
+}
+
+export const MIN_SEARCH_LENGTH = 2;
+
+export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+export const tipUpdateSchema = z.object({
+  month: monthSchema,
+  amount: z.number().finite().min(0).max(10_000_000),
+});
+export type TipUpdate = z.infer<typeof tipUpdateSchema>;
+
+/** Tips received per calendar month (DKK), entered by the site owner. */
+export type TipsByMonth = Record<string, number>;
 
 export const reserveInputSchema = z.object({
   name: z
@@ -101,6 +159,9 @@ export interface Wish {
   imageUrl: string | null;
   price: number | null;
   note: string;
+  priority: Priority;
+  autoPrice: boolean;
+  priceInfo: PriceInfo | null;
   position: number;
   createdAt: string;
   updatedAt: string;

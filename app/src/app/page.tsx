@@ -29,7 +29,7 @@ export default function Home() {
           Lav en ønskeliste til fødselsdag, jul eller bryllup, og del et link. Ingen reklamer, ingen tvungne profiler til
           dine gæster.
         </p>
-        <div className="mt-8 flex justify-center gap-3">
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
           <HeroActions />
         </div>
       </section>

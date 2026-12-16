@@ -2,6 +2,7 @@ import { reserveInputSchema } from "@/lib/domain";
 import { hashSecret, isValidId, newSecret } from "@/lib/ids";
 import { getRepository } from "@/lib/repository";
 import { json, notFound, parseBody, problem } from "@/lib/server/http";
+import { limited } from "@/lib/server/rate-limit";
 
 type Context = { params: Promise<{ id: string; wishId: string }> };
 
@@ -13,6 +14,9 @@ async function visibleList(id: string, wishId: string) {
 
 /** Anonymous visitors reserve a wish. The returned token is the only way to cancel it. */
 export async function POST(request: Request, { params }: Context) {
+  const blocked = limited(request, "reserve", 30, 60_000);
+  if (blocked) return blocked;
+
   const { id, wishId } = await params;
   if (!(await visibleList(id, wishId))) return notFound();
 

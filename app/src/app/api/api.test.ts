@@ -6,6 +6,9 @@ import * as listRoute from "@/app/api/lists/[id]/route";
 import * as wishesRoute from "@/app/api/lists/[id]/wishes/route";
 import * as wishRoute from "@/app/api/lists/[id]/wishes/[wishId]/route";
 import * as reservationRoute from "@/app/api/lists/[id]/wishes/[wishId]/reservation/route";
+import * as profileRoute from "@/app/api/profile/route";
+import * as profilesRoute from "@/app/api/profiles/route";
+import { resetRateLimits } from "@/lib/server/rate-limit";
 
 process.env.AUTH_MODE = "dev";
 
@@ -33,7 +36,10 @@ async function createWish(listId: string, headers = alice, body: unknown = { tit
   return { response, wish: (await response.json()).wish };
 }
 
-beforeEach(() => setRepository(new MemoryRepository()));
+beforeEach(() => {
+  setRepository(new MemoryRepository());
+  resetRateLimits();
+});
 
 describe("authentication", () => {
   it("rejects requests without a valid token", async () => {
@@ -121,7 +127,7 @@ describe("wishes (owner)", () => {
 });
 
 describe("reservations (anonymous visitors)", () => {
-  async function setup(visibility: "unlisted" | "private" = "unlisted") {
+  async function setup(visibility: "unlisted" | "public" | "private" = "unlisted") {
     const { list } = await createListAs(alice, { title: "Birthday", visibility });
     const { wish } = await createWish(list.id);
     return { list, wish, c: ctx({ id: list.id, wishId: wish.id }) };
@@ -171,5 +177,90 @@ describe("reservations (anonymous visitors)", () => {
     const { list } = await setup();
     const c = ctx({ id: list.id, wishId: "doesnotexist1" });
     expect((await reservationRoute.POST(request("POST", {}), c)).status).toBe(404);
+  });
+
+  it("allows reserving on public lists too", async () => {
+    const { c } = await setup("public");
+    expect((await reservationRoute.POST(request("POST", {}), c)).status).toBe(201);
+  });
+
+  it("rate limits reservation attempts per client", async () => {
+    const { c } = await setup();
+    const results: number[] = [];
+    for (let i = 0; i < 32; i++) {
+      results.push((await reservationRoute.POST(request("POST", {}, { "x-forwarded-for": "203.0.113.5" }), c)).status);
+    }
+    expect(results.slice(0, 1)).toEqual([201]);
+    expect(results.at(-1)).toBe(429);
+    // Another client is unaffected.
+    expect((await reservationRoute.POST(request("POST", {}, { "x-forwarded-for": "203.0.113.6" }), c)).status).toBe(409);
+  });
+});
+
+describe("star tag (extra wanted)", () => {
+  it("saves and edits priority", async () => {
+    const { list } = await createListAs(alice);
+    const { wish } = await createWish(list.id, alice, { title: "Camera", priority: "high" });
+    expect(wish.priority).toBe("high");
+
+    const c = ctx({ id: list.id, wishId: wish.id });
+    const patched = await wishRoute.PATCH(request("PATCH", { priority: "normal" }, alice), c);
+    expect((await patched.json()).wish.priority).toBe("normal");
+    expect((await wishRoute.PATCH(request("PATCH", { priority: "meh" }, alice), c)).status).toBe(400);
+  });
+});
+
+describe("profiles and search", () => {
+  const put = (headers: Record<string, string>, body: unknown) => profileRoute.PUT(request("PUT", body, headers));
+  const search = async (q: string, headers: Record<string, string> = {}) => {
+    const response = await profilesRoute.GET(
+      new Request(`http://localhost/api/profiles?q=${encodeURIComponent(q)}`, { headers }),
+    );
+    return { response, body: await response.json() };
+  };
+
+  it("requires sign-in to manage a profile", async () => {
+    expect((await profileRoute.GET(request("GET"))).status).toBe(401);
+    expect((await put({}, { displayName: "Anna" })).status).toBe(401);
+    expect((await profileRoute.DELETE(request("DELETE"))).status).toBe(401);
+  });
+
+  it("is opt-in: nobody is found until they create a profile", async () => {
+    expect((await (await profileRoute.GET(request("GET", undefined, alice))).json()).profile).toBeNull();
+    expect((await search("alice")).body.profiles).toEqual([]);
+
+    const saved = await put(alice, { displayName: "Alice Andersen" });
+    expect(saved.status).toBe(200);
+    const { response, body } = await search("alice");
+    expect(response.status).toBe(200);
+    expect(body.profiles).toEqual([{ id: "dev-alice", displayName: "Alice Andersen" }]);
+  });
+
+  it("exposes only the id and name in search results", async () => {
+    await put(alice, { displayName: "Alice Andersen" });
+    const { body } = await search("andersen");
+    expect(Object.keys(body.profiles[0]).sort()).toEqual(["displayName", "id"]);
+  });
+
+  it("lets people opt out again", async () => {
+    await put(alice, { displayName: "Alice Andersen" });
+    expect((await profileRoute.DELETE(request("DELETE", undefined, alice))).status).toBe(204);
+    expect((await search("alice")).body.profiles).toEqual([]);
+  });
+
+  it("validates names and search queries", async () => {
+    expect((await put(alice, { displayName: "A" })).status).toBe(400);
+    expect((await put(alice, { displayName: "x".repeat(51) })).status).toBe(400);
+    expect((await search("a")).response.status).toBe(400);
+    expect((await search("   ")).response.status).toBe(400);
+    expect((await search("x".repeat(60))).response.status).toBe(400);
+  });
+
+  it("rate limits searching to stop scraping", async () => {
+    const headers = { "x-forwarded-for": "198.51.100.7" };
+    const statuses: number[] = [];
+    for (let i = 0; i < 32; i++) statuses.push((await search("an", headers)).response.status);
+    expect(statuses[0]).toBe(200);
+    expect(statuses.at(-1)).toBe(429);
   });
 });

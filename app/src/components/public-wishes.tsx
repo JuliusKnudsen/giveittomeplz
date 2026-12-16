@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { WishImage } from "@/components/wish-image";
+import { StarBadge } from "@/components/star-badge";
 import { api, ApiError } from "@/lib/api-client";
 import type { PublicWish } from "@/lib/domain";
 import { formatPrice } from "@/lib/format";
@@ -56,7 +57,10 @@ function WishCard({ listId, wish, token }: { listId: string; wish: PublicWish; t
       <div className="flex gap-4">
         <WishImage src={wish.imageUrl} alt={wish.title} />
         <div className="min-w-0 flex-1">
-          <div className="font-medium text-stone-900">{wish.title}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-stone-900">{wish.title}</span>
+            {wish.priority === "high" && <StarBadge />}
+          </div>
           <div className="text-sm text-stone-500">
             {wish.price !== null && formatPrice(wish.price)}
             {wish.price !== null && wish.note && " · "}

@@ -6,7 +6,28 @@ import type { Wish } from "./domain";
 describe("wishInputSchema", () => {
   it("accepts a minimal wish and normalises optional fields", () => {
     const wish = wishInputSchema.parse({ title: "  Lego set  " });
-    expect(wish).toEqual({ title: "Lego set", url: null, imageUrl: null, price: null, note: "" });
+    expect(wish).toEqual({
+      title: "Lego set",
+      url: null,
+      imageUrl: null,
+      price: null,
+      note: "",
+      priority: "normal",
+      autoPrice: false,
+    });
+  });
+
+  it("accepts the extra-want priority and rejects unknown ones", () => {
+    expect(wishInputSchema.parse({ title: "x", priority: "high" }).priority).toBe("high");
+    expect(wishInputSchema.safeParse({ title: "x", priority: "urgent" }).success).toBe(false);
+  });
+
+  it("does not let clients set price metadata", () => {
+    const parsed = wishInputSchema.parse({
+      title: "x",
+      priceInfo: { source: "search", store: "Fake", sourceUrl: null, checkedAt: "" },
+    });
+    expect(parsed).not.toHaveProperty("priceInfo");
   });
 
   it("treats empty url strings as no url", () => {
@@ -39,7 +60,8 @@ describe("listInputSchema", () => {
 
   it("validates dates and visibility", () => {
     expect(listInputSchema.safeParse({ title: "x", occasionDate: "2026-02-30" }).success).toBe(false);
-    expect(listInputSchema.safeParse({ title: "x", visibility: "public" }).success).toBe(false);
+    expect(listInputSchema.safeParse({ title: "x", visibility: "everyone" }).success).toBe(false);
+    expect(listInputSchema.parse({ title: "x", visibility: "public" }).visibility).toBe("public");
   });
 });
 
@@ -59,6 +81,9 @@ describe("wish projections", () => {
     imageUrl: null,
     price: null,
     note: "",
+    priority: "normal",
+    autoPrice: false,
+    priceInfo: null,
     position: 1,
     createdAt: "",
     updatedAt: "",

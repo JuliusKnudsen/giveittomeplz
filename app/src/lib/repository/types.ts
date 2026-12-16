@@ -2,11 +2,13 @@ import type {
   CancelResult,
   ListInput,
   ListPatch,
+  Profile,
   ReserveResult,
+  TipsByMonth,
   Wish,
-  WishInput,
+  WishCreate,
   WishList,
-  WishPatch,
+  WishUpdate,
 } from "../domain";
 
 /**
@@ -17,14 +19,16 @@ export interface Repository {
   createList(ownerId: string, input: ListInput): Promise<WishList>;
   getList(id: string): Promise<WishList | null>;
   listListsByOwner(ownerId: string): Promise<WishList[]>;
+  /** Lists the owner chose to show on their profile (visibility "public"). */
+  listPublicListsByOwner(ownerId: string): Promise<WishList[]>;
   updateList(id: string, patch: ListPatch): Promise<WishList | null>;
   /** Deletes the list and all of its wishes. */
   deleteList(id: string): Promise<boolean>;
 
-  addWish(listId: string, input: WishInput): Promise<Wish | null>;
+  addWish(listId: string, input: WishCreate): Promise<Wish | null>;
   getWish(listId: string, wishId: string): Promise<Wish | null>;
   listWishes(listId: string): Promise<Wish[]>;
-  updateWish(listId: string, wishId: string, patch: WishPatch): Promise<Wish | null>;
+  updateWish(listId: string, wishId: string, patch: WishUpdate): Promise<Wish | null>;
   deleteWish(listId: string, wishId: string): Promise<boolean>;
 
   /** Atomic: exactly one caller can reserve a given wish. */
@@ -34,4 +38,15 @@ export interface Repository {
     reservation: { reservedBy: string | null; tokenHash: string },
   ): Promise<ReserveResult>;
   cancelReservation(listId: string, wishId: string, secret: string): Promise<CancelResult>;
+
+  /** Profiles exist only for people who opted in to being found by name. */
+  getProfile(uid: string): Promise<Profile | null>;
+  upsertProfile(uid: string, displayName: string): Promise<Profile>;
+  deleteProfile(uid: string): Promise<boolean>;
+  /** Matches the start of the full name, or the start of any word in it. Results are sorted by name. */
+  searchProfiles(query: string, limit: number): Promise<Profile[]>;
+
+  /** Tips received per month, entered by the site owner. */
+  getTips(): Promise<TipsByMonth>;
+  setTip(month: string, amount: number): Promise<void>;
 }

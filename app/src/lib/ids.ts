@@ -11,6 +11,11 @@ export function isValidId(value: string): boolean {
   return ID_PATTERN.test(value);
 }
 
+/** Firebase uids (and dev-login uids) are used as profile document ids. */
+export function isValidUid(value: string): boolean {
+  return /^[A-Za-z0-9:_-]{1,128}$/.test(value);
+}
+
 export function newSecret(): string {
   return randomBytes(24).toString("base64url");
 }

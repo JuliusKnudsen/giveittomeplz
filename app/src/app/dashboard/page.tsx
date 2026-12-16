@@ -99,7 +99,7 @@ function Lists() {
               <Link href={`/dashboard/${list.id}`} className="card block transition hover:border-rose-300 hover:shadow-md">
                 <div className="font-semibold text-stone-900">{list.title}</div>
                 <div className="mt-1 text-sm text-stone-500">
-                  {list.visibility === "private" ? "🔒 Privat" : "🔗 Delt via link"}
+                  {list.visibility === "private" ? "🔒 Privat" : list.visibility === "public" ? "🌍 På min profil" : "🔗 Delt via link"}
                   {list.occasionDate && ` · ${new Date(list.occasionDate).toLocaleDateString("da-DK")}`}
                 </div>
               </Link>

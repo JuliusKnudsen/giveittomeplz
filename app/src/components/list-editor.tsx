@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { RequireAuth } from "@/components/require-auth";
 import { ShareBox } from "@/components/share-box";
+import { StarBadge } from "@/components/star-badge";
 import { WishForm, type WishFormValues } from "@/components/wish-form";
 import { WishImage } from "@/components/wish-image";
 import { api, ApiError } from "@/lib/api-client";
@@ -136,7 +137,7 @@ function Editor({ listId }: { listId: string }) {
         </p>
       )}
 
-      {list.visibility === "unlisted" && <ShareBox listId={list.id} />}
+      {list.visibility !== "private" && <ShareBox listId={list.id} />}
       <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">
         🎁 Du kan ikke se, hvem der har reserveret hvad – så overraskelsen bevares. Undgå at åbne din egen delte liste.
       </p>
@@ -158,7 +159,10 @@ function Editor({ listId }: { listId: string }) {
                 <div className="flex gap-4">
                   <WishImage src={wish.imageUrl} alt={wish.title} />
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium text-stone-900">{wish.title}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-stone-900">{wish.title}</span>
+                      {wish.priority === "high" && <StarBadge />}
+                    </div>
                     <div className="text-sm text-stone-500">
                       {wish.price !== null && formatPrice(wish.price)}
                       {wish.price !== null && wish.note && " · "}
@@ -229,8 +233,14 @@ function Editor({ listId }: { listId: string }) {
               onChange={(e) => setVisibility(e.target.value as Visibility)}
             >
               <option value="unlisted">Alle med linket</option>
+              <option value="public">Offentlig: vises på min profil</option>
               <option value="private">Kun mig (privat)</option>
             </select>
+            {visibility === "public" && (
+              <p className="mt-1 text-xs text-stone-500">
+                Listen vises på din profil, hvis du har slået søgning til under <a className="underline" href="/account">Konto</a>.
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-3 sm:col-span-2">
             <button type="submit" className="btn-primary">
