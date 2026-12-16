@@ -24,6 +24,7 @@ Direction:
 - Auth: only list creators log in (Firebase Auth, ID token as `Authorization: Bearer`). Providers: Google, Microsoft, GitHub, email/password, plus TOTP authenticator-app MFA (needs Identity Platform; the Auth emulator cannot test TOTP). Login is a dedicated `/login` page (redirect sign-in via `signInWithRedirect`, never popups); signed-out visitors to protected pages are sent to `/login?next=...` (validate `next` with `safeNextPath`) and land on `/dashboard`. Sign-in logic and the MFA challenge live in `components/auth-provider.tsx`; error mapping in `lib/auth-errors.ts`; enrolment UI on `/account`. Redirect sign-in needs the auth handler on the app's own site: `next.config.ts` proxies `/__/auth/`, set `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` to the app domain in production, and use `NEXT_PUBLIC_AUTH_EMULATOR_HOST=localhost:9099` (not 127.0.0.1) locally. Visitors reserve without an account. `AUTH_MODE=dev` + `NEXT_PUBLIC_AUTH_MODE=dev` enables a local-only dev login and is ignored when `NODE_ENV=production`.
 - Search and profiles: profiles are opt-in (`profiles/{uid}` exists only for people who chose to be found); search returns only id + display name and is rate limited. List visibility is `unlisted | public | private`; only `public` lists appear on a profile.
 - Prices: server-side fetching of user-supplied URLs must go through `lib/server/net/safe-fetch.ts` (blocks private/metadata addresses, validates redirects, resolves DNS at connect time). Prices read from a product link are stored with `priceInfo.source = "link"`. Gemini grounded results must NEVER be stored or shown to anyone but the requester (Google's terms), so the AI "cheapest price" flow is interactive and the owner copies a chosen price in by hand.
+- Funding bar: costs come from the Cloud Billing export in BigQuery (`lib/server/funding/costs.ts`), tips are entered by the owner at `/admin/funding` (admins listed in `ADMIN_UIDS`). Never show invented numbers: with no real cost data the bar is hidden (`FUNDING_DEMO=1` is the only exception, non-production only, labelled "Demo-tal"). Payment links come from runtime env vars and must be https.
 - Rate limits live in `lib/server/rate-limit.ts` (per-instance, best-effort).
 - Local development uses the Firebase Emulator Suite (Firestore and Auth), never the production project. The `demo-giveittomeplz` project id is emulator-only.
 - Tests: `npm test` (Vitest). `npm run test:emulator` also runs the repository contract tests against the Firestore emulator. Run both when changing the repository layer.
@@ -31,8 +32,8 @@ Direction:
 
 # Status
 
-Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests.
-Not done yet: rate limiting on public endpoints, Firebase project + deployment, custom domain, Gemini features (gift ideas, auto-fill from link), Open Graph preview images, e2e (Playwright) tests, CI, LICENSE file (MIT planned).
+Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests, login (Google/Microsoft/GitHub/email, TOTP MFA), people search + public profiles, star tag, link price lookup (SSRF-safe), optional Gemini cheapest-price search, rate limiting, support page and funding bar.
+Not done yet: Firebase project + deployment, custom domain, billing export + tip entry in production, Open Graph preview images, e2e (Playwright) tests, CI, LICENSE file (MIT planned), scheduled background price refresh, gift-idea suggestions.
 
 # Project Preferences
 

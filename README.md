@@ -48,6 +48,13 @@ Creators sign in at `/login` with Google, Microsoft, GitHub, or email and passwo
 - **Prices from the link**: "Hent oplysninger fra link" reads title, image and price from the product page (structured data), and an optional toggle keeps the price updated. Automatic prices are shown as approximate with the shop's name. The server fetcher blocks private and internal addresses (SSRF protection).
 - **Cheapest price with AI** (optional): set `GEMINI_API_KEY` to enable a button that asks Gemini with Google Search for the lowest Danish prices. It is interactive only: results are shown to the person who asked, with Google's search suggestions, and are never stored, because Google's grounding terms forbid caching them. Users must confirm they are 18+, and a paid API key is required in the EEA. Pricerunner has no public API, and scraping it would break their terms, so it is not used.
 
+## Support page and funding bar
+- `/support` explains that the site is free and open source and lets people give via a **MobilePay Box** link (with QR code) and/or another link such as GoFundMe. Set `MOBILEPAY_BOX_URL` and `DONATION_URL` (https only).
+- The bar at the top compares the real running cost for the last 12 months with tips received. It is hidden when there is no real cost data, and it never invents numbers.
+- **Costs** are read from your Google Cloud billing export in BigQuery (before tax, after credits). Set it up once: Billing → Billing export → enable the *standard usage cost* export to a BigQuery dataset, then set `BILLING_EXPORT_TABLE` and give the app's service account *BigQuery Job User* (project) and *BigQuery Data Viewer* (dataset). Data starts appearing within about a day.
+- **Tips** are typed in by the owner, because neither MobilePay Box nor GoFundMe offers a way to read totals automatically. Put your user id (shown at the bottom of `/account`) in `ADMIN_UIDS`, then enter each month's total at `/admin/funding`.
+- Preview with made-up numbers locally using `FUNDING_DEMO=1` (ignored in production, and labelled "Demo-tal").
+
 ## Run in a container
 ```bash
 cd app

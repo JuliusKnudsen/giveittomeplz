@@ -3,6 +3,7 @@
 import { ProfileSettings } from "@/components/profile-settings";
 import { RequireAuth } from "@/components/require-auth";
 import { SecuritySettings } from "@/components/security-settings";
+import { UserIdNote } from "@/components/user-id-note";
 
 export default function AccountPage() {
   return (
@@ -11,6 +12,7 @@ export default function AccountPage() {
         <h1 className="text-3xl font-bold tracking-tight">Min konto</h1>
         <ProfileSettings />
         <SecuritySettings />
+        <UserIdNote />
       </div>
     </RequireAuth>
   );
