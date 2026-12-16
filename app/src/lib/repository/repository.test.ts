@@ -113,9 +113,15 @@ function repositoryContract(name: string, create: () => Promise<Repository> | Re
       // Editing the price by hand replaces the automatic source; clearing it removes the info.
       expect((await repo.updateWish(list.id, none.id, { price: 750 }))?.priceInfo?.source).toBe("manual");
       expect((await repo.updateWish(list.id, none.id, { price: null }))?.priceInfo).toBeNull();
-      // Unrelated edits keep the price info.
-      const kept = await repo.updateWish(list.id, manual.id, { note: "blue" });
+      // Unrelated edits keep the price info, even when a form re-sends the unchanged price.
+      const kept = await repo.updateWish(list.id, manual.id, { note: "blue", price: 100 });
       expect(kept?.priceInfo?.source).toBe("manual");
+      const auto2 = await repo.updateWish(list.id, manual.id, {
+        price: 80,
+        priceInfo: { source: "link", store: "shop.dk", sourceUrl: "https://shop.dk/p", checkedAt },
+      });
+      expect(auto2?.priceInfo?.source).toBe("link");
+      expect((await repo.updateWish(list.id, manual.id, { price: 80, title: "Renamed" }))?.priceInfo?.source).toBe("link");
     });
 
     it("lists only public lists of an owner", async () => {

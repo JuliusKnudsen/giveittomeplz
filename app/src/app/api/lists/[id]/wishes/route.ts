@@ -1,7 +1,9 @@
-import { toOwnerWish, wishInputSchema } from "@/lib/domain";
+import { toOwnerWish, wishInputSchema, type WishCreate } from "@/lib/domain";
 import { getRepository } from "@/lib/repository";
 import { requireOwnedList } from "@/lib/server/guards";
 import { json, notFound, parseBody } from "@/lib/server/http";
+import { linkPriceUpdate } from "@/lib/server/lookup/link";
+import { hit } from "@/lib/server/rate-limit";
 
 const MAX_WISHES_PER_LIST = 200;
 
@@ -18,6 +20,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return json({ error: { code: "limit_reached", message: "Too many wishes on this list" } }, 422);
   }
 
-  const wish = await repository.addWish(id, body.data);
+  let input: WishCreate = body.data;
+  if (input.autoPrice && input.url && hit(`lookup-link:${owned.user.uid}`, 20, 60_000).ok) {
+    const found = await linkPriceUpdate(input.url);
+    if (found) input = { ...input, ...found };
+  }
+
+  const wish = await repository.addWish(id, input);
   return wish ? json({ wish: toOwnerWish(wish) }, 201) : notFound();
 }

@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { WishImage } from "@/components/wish-image";
 import { StarBadge } from "@/components/star-badge";
+import { PriceLabel } from "@/components/price-label";
 import { api, ApiError } from "@/lib/api-client";
 import type { PublicWish } from "@/lib/domain";
-import { formatPrice } from "@/lib/format";
 import { removeReservationToken, saveReservationToken, useReservationTokens } from "@/lib/reservation-store";
 
 function WishCard({ listId, wish, token }: { listId: string; wish: PublicWish; token: string | undefined }) {
@@ -62,7 +62,7 @@ function WishCard({ listId, wish, token }: { listId: string; wish: PublicWish; t
             {wish.priority === "high" && <StarBadge />}
           </div>
           <div className="text-sm text-stone-500">
-            {wish.price !== null && formatPrice(wish.price)}
+            <PriceLabel price={wish.price} priceInfo={wish.priceInfo} />
             {wish.price !== null && wish.note && " · "}
             {wish.note}
           </div>

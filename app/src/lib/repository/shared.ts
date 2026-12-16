@@ -41,7 +41,10 @@ export function applyWishUpdate(current: WishFields, patch: WishUpdate, timestam
   const { priceInfo, ...rest } = patch;
   const updated: WishFields = { ...current, ...rest, updatedAt: timestamp };
   if (priceInfo !== undefined) updated.priceInfo = priceInfo;
-  else if (patch.price !== undefined) updated.priceInfo = patch.price === null ? null : manualPrice(timestamp);
+  // Saving a form re-sends the unchanged price; only a real change turns an automatic price into a manual one.
+  else if (patch.price !== undefined && patch.price !== current.price) {
+    updated.priceInfo = patch.price === null ? null : manualPrice(timestamp);
+  }
   return updated;
 }
 

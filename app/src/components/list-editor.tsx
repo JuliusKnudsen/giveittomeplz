@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { PriceLabel } from "@/components/price-label";
 import { RequireAuth } from "@/components/require-auth";
 import { ShareBox } from "@/components/share-box";
 import { StarBadge } from "@/components/star-badge";
@@ -11,7 +12,6 @@ import { WishForm, type WishFormValues } from "@/components/wish-form";
 import { WishImage } from "@/components/wish-image";
 import { api, ApiError } from "@/lib/api-client";
 import type { OwnerWish, Visibility, WishList } from "@/lib/domain";
-import { formatPrice } from "@/lib/format";
 
 function Editor({ listId }: { listId: string }) {
   const { getToken, user } = useAuth();
@@ -90,6 +90,17 @@ function Editor({ listId }: { listId: string }) {
     setEditingId(null);
   }
 
+  async function refreshPrice(wish: OwnerWish) {
+    setError(null);
+    try {
+      const result = await call<{ wish: OwnerWish; found: boolean }>(`/api/lists/${listId}/wishes/${wish.id}/price`, "POST");
+      setWishes((current) => current.map((w) => (w.id === wish.id ? result.wish : w)));
+      if (!result.found) setError(`Kunne ikke læse en pris fra linket til “${wish.title}”.`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   async function deleteWish(wish: OwnerWish) {
     if (!window.confirm(`Slet “${wish.title}”?`)) return;
     try {
@@ -164,7 +175,7 @@ function Editor({ listId }: { listId: string }) {
                       {wish.priority === "high" && <StarBadge />}
                     </div>
                     <div className="text-sm text-stone-500">
-                      {wish.price !== null && formatPrice(wish.price)}
+                      <PriceLabel price={wish.price} priceInfo={wish.priceInfo} />
                       {wish.price !== null && wish.note && " · "}
                       {wish.note}
                     </div>
@@ -175,6 +186,11 @@ function Editor({ listId }: { listId: string }) {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                    {wish.autoPrice && wish.url && (
+                      <button type="button" className="btn-secondary" onClick={() => void refreshPrice(wish)}>
+                        Opdatér pris
+                      </button>
+                    )}
                     <button type="button" className="btn-secondary" onClick={() => setEditingId(wish.id)}>
                       Redigér
                     </button>

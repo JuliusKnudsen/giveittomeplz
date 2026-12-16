@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { OwnerWish } from "@/lib/domain";
+import { CheapestPanel, LinkLookupButton } from "./price-tools";
 
 export interface WishFormValues {
   title: string;
@@ -10,6 +11,7 @@ export interface WishFormValues {
   price: number | null;
   note: string;
   priority: "normal" | "high";
+  autoPrice: boolean;
 }
 
 export function WishForm({
@@ -29,6 +31,7 @@ export function WishForm({
   const [price, setPrice] = useState(initial?.price?.toString() ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [extraWanted, setExtraWanted] = useState(initial?.priority === "high");
+  const [autoPrice, setAutoPrice] = useState(initial?.autoPrice ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +47,7 @@ export function WishForm({
         price: price === "" ? null : Number(price),
         note,
         priority: extraWanted ? "high" : "normal",
+        autoPrice: autoPrice && url.trim() !== "",
       });
       if (!initial) {
         setTitle("");
@@ -52,6 +56,7 @@ export function WishForm({
         setPrice("");
         setNote("");
         setExtraWanted(false);
+        setAutoPrice(false);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Kunne ikke gemme ønsket.");
@@ -91,6 +96,38 @@ export function WishForm({
           Note (valgfri)
         </label>
         <input id="wish-note" className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="fx størrelse M, farve sort" />
+      </div>
+      <div className="space-y-3 sm:col-span-2">
+        <LinkLookupButton
+          url={url}
+          onFound={(info) => {
+            if (info.title && !title.trim()) setTitle(info.title);
+            if (info.imageUrl && !imageUrl.trim()) setImageUrl(info.imageUrl);
+            if (info.price !== null) setPrice(String(info.price));
+          }}
+        />
+        <label className="flex cursor-pointer items-start gap-2 text-sm text-stone-700">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-rose-600"
+            checked={autoPrice && url.trim() !== ""}
+            disabled={url.trim() === ""}
+            onChange={(e) => setAutoPrice(e.target.checked)}
+          />
+          <span>
+            Hent og opdatér prisen automatisk fra linket
+            <span className="block text-xs text-stone-500">Prisen vises som cirka-pris med butikkens navn. Du kan altid skrive den selv.</span>
+          </span>
+        </label>
+        <CheapestPanel
+          title={title}
+          url={url}
+          onUsePrice={(value) => {
+            setPrice(String(value));
+            // A price you chose yourself should not be overwritten by the next automatic update.
+            setAutoPrice(false);
+          }}
+        />
       </div>
       <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:col-span-2">
         <input
