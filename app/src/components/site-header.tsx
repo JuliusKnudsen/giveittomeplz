@@ -26,10 +26,15 @@ export function SiteHeader() {
               </button>
             </>
           ) : (
-            <Link href="/dashboard" className="btn-primary whitespace-nowrap">
-              <span className="sm:hidden">Opret liste</span>
-              <span className="hidden sm:inline">Opret ønskeliste</span>
-            </Link>
+            <>
+              <Link href="/login" className="btn-ghost px-3 whitespace-nowrap">
+                Log ind
+              </Link>
+              <Link href="/login" className="btn-primary whitespace-nowrap">
+                <span className="sm:hidden">Opret liste</span>
+                <span className="hidden sm:inline">Opret ønskeliste</span>
+              </Link>
+            </>
           )}
         </nav>
       </div>

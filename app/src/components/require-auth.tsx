@@ -1,11 +1,19 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { useAuth } from "./auth-provider";
-import { SignIn } from "./sign-in";
 
+/** Sends signed-out visitors to the login page and brings them back afterwards. */
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <p className="py-12 text-center text-stone-500">Indlæser…</p>;
-  if (!user) return <SignIn />;
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!loading && !user) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [loading, user, router, pathname]);
+
+  if (loading || !user) return <p className="py-12 text-center text-stone-500">Indlæser…</p>;
   return <>{children}</>;
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { HeroActions } from "@/components/hero-actions";
 
 const features = [
   {
@@ -30,9 +30,7 @@ export default function Home() {
           dine gæster.
         </p>
         <div className="mt-8 flex justify-center gap-3">
-          <Link href="/dashboard" className="btn-primary px-6 py-3 text-base">
-            Opret ønskeliste
-          </Link>
+          <HeroActions />
         </div>
       </section>
 

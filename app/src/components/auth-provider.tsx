@@ -3,13 +3,14 @@
 import {
   createUserWithEmailAndPassword,
   getMultiFactorResolver,
+  getRedirectResult,
   GithubAuthProvider,
   GoogleAuthProvider,
   OAuthProvider,
   onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
-  signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   TotpMultiFactorGenerator,
   type AuthProvider as FirebaseAuthProvider,
@@ -19,7 +20,7 @@ import {
   type UserCredential,
 } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { isMfaRequired } from "@/lib/auth-errors";
+import { authErrorMessage, isCancelled, isMfaRequired } from "@/lib/auth-errors";
 import { clientAuth, devAuth, firebaseConfigured } from "@/lib/firebase-client";
 
 export interface CurrentUser {
@@ -43,6 +44,9 @@ interface AuthContextValue {
   canSignIn: boolean;
   devMode: boolean;
   mfaChallenge: MfaChallenge | null;
+  /** Set when a redirect sign-in comes back with an error (e.g. account exists with another provider). */
+  authError: string | null;
+  clearAuthError: () => void;
   getToken: () => Promise<string | null>;
   signInWithProvider: (provider: SocialProvider) => Promise<void>;
   signInWithEmail: (email: string, password: string, create: boolean) => Promise<void>;
@@ -80,13 +84,25 @@ const subscribeDev = (callback: () => void) => {
   };
 };
 const getDevUser = () => (devAuth ? window.localStorage.getItem(DEV_KEY) : null);
+const subscribeNever = () => () => {};
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const devName = useSyncExternalStore(subscribeDev, getDevUser, () => null);
+  // False during server render and hydration, so a stored dev login is not mistaken for "signed out".
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [firebaseReady, setFirebaseReady] = useState(!firebaseConfigured || devAuth);
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const resolverRef = useRef<MultiFactorResolver | null>(null);
+
+  const beginMfa = useCallback((error: unknown) => {
+    const resolver = getMultiFactorResolver(clientAuth(), error as MultiFactorError);
+    resolverRef.current = resolver;
+    setMfaChallenge({
+      factors: resolver.hints.map((hint) => ({ uid: hint.uid, label: hint.displayName ?? "Authenticator-app" })),
+    });
+  }, []);
 
   useEffect(() => {
     if (!firebaseConfigured || devAuth) return;
@@ -95,6 +111,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setFirebaseReady(true);
     });
   }, []);
+
+  // Provider sign-in navigates away and comes back here; this surfaces failures and MFA challenges from that round trip.
+  useEffect(() => {
+    if (!firebaseConfigured || devAuth) return;
+    getRedirectResult(clientAuth()).catch((error: unknown) => {
+      if (isMfaRequired(error)) beginMfa(error);
+      else if (!isCancelled(error)) setAuthError(authErrorMessage(error));
+    });
+  }, [beginMfa]);
 
   const user = useMemo<CurrentUser | null>(() => {
     if (devAuth) return devName ? { uid: `dev-${devName}`, label: devName } : null;
@@ -109,29 +134,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [devName]);
 
   /** Runs a sign-in; if the account has MFA, pauses and exposes a challenge instead of failing. */
-  const withMfa = useCallback(async (signIn: () => Promise<UserCredential>) => {
-    try {
-      await signIn();
-    } catch (error) {
-      if (!isMfaRequired(error)) throw error;
-      const resolver = getMultiFactorResolver(clientAuth(), error as MultiFactorError);
-      resolverRef.current = resolver;
-      setMfaChallenge({
-        factors: resolver.hints.map((hint) => ({ uid: hint.uid, label: hint.displayName ?? "Authenticator-app" })),
-      });
-    }
-  }, []);
+  const withMfa = useCallback(
+    async (signIn: () => Promise<UserCredential>) => {
+      try {
+        await signIn();
+      } catch (error) {
+        if (!isMfaRequired(error)) throw error;
+        beginMfa(error);
+      }
+    },
+    [beginMfa],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       firebaseUser,
-      loading: !firebaseReady,
+      loading: !hydrated || !firebaseReady,
       canSignIn: devAuth || firebaseConfigured,
       devMode: devAuth,
       mfaChallenge,
+      authError,
+      clearAuthError: () => setAuthError(null),
       getToken,
-      signInWithProvider: (provider) => withMfa(() => signInWithPopup(clientAuth(), createProvider(provider))),
+      // A full-page redirect instead of a popup: nothing to block, and it works on phones.
+      signInWithProvider: async (provider) => {
+        setAuthError(null);
+        await signInWithRedirect(clientAuth(), createProvider(provider));
+      },
       signInWithEmail: (email, password, create) =>
         withMfa(async () => {
           if (!create) return signInWithEmailAndPassword(clientAuth(), email, password);
@@ -165,7 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
     }),
-    [user, firebaseUser, firebaseReady, mfaChallenge, getToken, withMfa],
+    [user, firebaseUser, hydrated, firebaseReady, mfaChallenge, authError, getToken, withMfa],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

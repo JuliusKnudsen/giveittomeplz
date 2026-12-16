@@ -30,15 +30,17 @@ npm run emulators            # Firestore :8081, Auth :9099, UI :4000
 Then in `.env.local` set `DATA_BACKEND=firestore`, `FIRESTORE_EMULATOR_HOST=127.0.0.1:8081`, `GOOGLE_CLOUD_PROJECT=demo-giveittomeplz`.
 
 ## Sign-in setup (Firebase Auth)
-Creators can sign in with Google, Microsoft, GitHub, or email and password, and can protect their account with an authenticator app (TOTP). In the Firebase console under **Authentication → Sign-in method**:
+Creators sign in at `/login` with Google, Microsoft, GitHub, or email and password, land on their lists at `/dashboard`, and can protect their account with an authenticator app (TOTP). Provider sign-in uses a **full-page redirect** (no popup). In the Firebase console under **Authentication → Sign-in method**:
 
 1. Enable **Google** and **Email/Password**.
-2. **Microsoft**: register an app in Microsoft Entra (App registrations, accounts in any organisation and personal accounts), add a client secret, and paste the client ID and secret into Firebase. Add the redirect URI that Firebase shows (`https://<project>.firebaseapp.com/__/auth/handler`).
+2. **Microsoft**: register an app in Microsoft Entra (App registrations, accounts in any organisation and personal accounts), add a client secret, and paste the client ID and secret into Firebase. Add the redirect URI that Firebase shows.
 3. **GitHub**: create an OAuth App (Settings → Developer settings), use the same callback URL, and paste the client ID and secret into Firebase.
 4. Add your custom domain under **Authentication → Settings → Authorized domains**.
 5. **Authenticator apps**: upgrade the project to Identity Platform (needs billing), then enable **Multi-factor authentication → TOTP**. Users add an app on `/account`. Email/password users must verify their email first.
 
-The Auth emulator supports social and email sign-in but **not** TOTP, so authenticator apps can only be tested against a real Firebase project.
+**Redirect sign-in and your domain.** Browsers block the storage that redirect sign-in relies on when the auth handler is on another site (`<project>.firebaseapp.com`). `next.config.ts` therefore proxies `/__/auth/` to Firebase, so set `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` to your own domain in production (a build arg, see `app/docker-compose.yml`) and register `https://<your-domain>/__/auth/handler` as the callback/redirect URI at Microsoft and GitHub (and as an authorised redirect URI for Google if asked).
+
+**Local testing.** The Auth emulator supports social and email sign-in but **not** TOTP, so authenticator apps can only be tested against a real Firebase project. Set `NEXT_PUBLIC_AUTH_EMULATOR_HOST=localhost:9099` (use `localhost`, not `127.0.0.1`, so the emulator is the same site as the app) and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` for the server.
 
 ## Run in a container
 ```bash
