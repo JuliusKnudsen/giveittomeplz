@@ -1,21 +1,94 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "./auth-provider";
+import { authErrorMessage, isCancelled, normalizeTotpCode } from "@/lib/auth-errors";
+import { useAuth, type SocialProvider } from "./auth-provider";
 
-function errorMessage(error: unknown): string {
-  const code = (error as { code?: string })?.code ?? "";
-  if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) {
-    return "Forkert e-mail eller adgangskode.";
+const PROVIDERS: { id: SocialProvider; label: string; icon: string }[] = [
+  { id: "google", label: "Fortsæt med Google", icon: "🟢" },
+  { id: "microsoft", label: "Fortsæt med Microsoft", icon: "🟦" },
+  { id: "github", label: "Fortsæt med GitHub", icon: "⚫" },
+];
+
+function MfaStep() {
+  const { mfaChallenge, completeMfa, cancelMfa } = useAuth();
+  const [code, setCode] = useState("");
+  const [factorUid, setFactorUid] = useState(mfaChallenge?.factors[0]?.uid);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const normalized = normalizeTotpCode(code);
+    if (!normalized) {
+      setError("Koden skal være 6 cifre.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await completeMfa(normalized, factorUid);
+    } catch (e) {
+      setError(authErrorMessage(e, "Kunne ikke bekræfte koden. Prøv igen."));
+      setBusy(false);
+    }
   }
-  if (code.includes("email-already-in-use")) return "Der findes allerede en bruger med den e-mail.";
-  if (code.includes("weak-password")) return "Adgangskoden skal være mindst 6 tegn.";
-  if (code.includes("popup-closed")) return "Login blev afbrudt.";
-  return "Kunne ikke logge ind. Prøv igen.";
+
+  return (
+    <div className="card mx-auto max-w-md">
+      <h2 className="text-xl font-semibold">Bekræft med din authenticator-app</h2>
+      <p className="mt-1 mb-4 text-sm text-stone-600">
+        Åbn din authenticator-app (fx Microsoft Authenticator eller Google Authenticator) og indtast den 6-cifrede kode.
+      </p>
+      <form onSubmit={submit} className="space-y-3">
+        {mfaChallenge && mfaChallenge.factors.length > 1 && (
+          <div>
+            <label className="label" htmlFor="mfa-factor">
+              Authenticator
+            </label>
+            <select id="mfa-factor" className="input" value={factorUid} onChange={(e) => setFactorUid(e.target.value)}>
+              {mfaChallenge.factors.map((factor) => (
+                <option key={factor.uid} value={factor.uid}>
+                  {factor.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div>
+          <label className="label" htmlFor="mfa-code">
+            Kode
+          </label>
+          <input
+            id="mfa-code"
+            className="input text-center font-mono text-lg tracking-widest"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={7}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="123456"
+          />
+        </div>
+        <button type="submit" className="btn-primary w-full" disabled={busy}>
+          Bekræft
+        </button>
+        <button type="button" className="btn-ghost w-full" onClick={cancelMfa}>
+          Annullér
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function SignIn() {
-  const { canSignIn, devMode, signInDev, signInWithGoogle, signInWithEmail } = useAuth();
+  const { canSignIn, devMode, mfaChallenge, signInDev, signInWithProvider, signInWithEmail } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,12 +102,13 @@ export function SignIn() {
     try {
       await action();
     } catch (e) {
-      setError(errorMessage(e));
+      if (!isCancelled(e)) setError(authErrorMessage(e));
     } finally {
       setBusy(false);
     }
   }
 
+  if (mfaChallenge) return <MfaStep />;
   if (!canSignIn) {
     return (
       <div className="card mx-auto max-w-md text-sm text-stone-700">
@@ -74,9 +148,19 @@ export function SignIn() {
         </form>
       ) : (
         <div className="space-y-4">
-          <button type="button" className="btn-secondary w-full" disabled={busy} onClick={() => void run(signInWithGoogle)}>
-            Fortsæt med Google
-          </button>
+          <div className="space-y-2">
+            {PROVIDERS.map((provider) => (
+              <button
+                key={provider.id}
+                type="button"
+                className="btn-secondary w-full"
+                disabled={busy}
+                onClick={() => void run(() => signInWithProvider(provider.id))}
+              >
+                <span aria-hidden>{provider.icon}</span> {provider.label}
+              </button>
+            ))}
+          </div>
           <div className="text-center text-xs text-stone-400">eller</div>
           <form
             className="space-y-3"

@@ -29,6 +29,17 @@ npm run emulators            # Firestore :8081, Auth :9099, UI :4000
 ```
 Then in `.env.local` set `DATA_BACKEND=firestore`, `FIRESTORE_EMULATOR_HOST=127.0.0.1:8081`, `GOOGLE_CLOUD_PROJECT=demo-giveittomeplz`.
 
+## Sign-in setup (Firebase Auth)
+Creators can sign in with Google, Microsoft, GitHub, or email and password, and can protect their account with an authenticator app (TOTP). In the Firebase console under **Authentication → Sign-in method**:
+
+1. Enable **Google** and **Email/Password**.
+2. **Microsoft**: register an app in Microsoft Entra (App registrations, accounts in any organisation and personal accounts), add a client secret, and paste the client ID and secret into Firebase. Add the redirect URI that Firebase shows (`https://<project>.firebaseapp.com/__/auth/handler`).
+3. **GitHub**: create an OAuth App (Settings → Developer settings), use the same callback URL, and paste the client ID and secret into Firebase.
+4. Add your custom domain under **Authentication → Settings → Authorized domains**.
+5. **Authenticator apps**: upgrade the project to Identity Platform (needs billing), then enable **Multi-factor authentication → TOTP**. Users add an app on `/account`. Email/password users must verify their email first.
+
+The Auth emulator supports social and email sign-in but **not** TOTP, so authenticator apps can only be tested against a real Firebase project.
+
 ## Run in a container
 ```bash
 cd app

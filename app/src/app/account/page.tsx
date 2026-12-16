@@ -1,0 +1,15 @@
+"use client";
+
+import { RequireAuth } from "@/components/require-auth";
+import { SecuritySettings } from "@/components/security-settings";
+
+export default function AccountPage() {
+  return (
+    <RequireAuth>
+      <div className="space-y-6">
+        <h1 className="text-3xl font-bold tracking-tight">Min konto</h1>
+        <SecuritySettings />
+      </div>
+    </RequireAuth>
+  );
+}

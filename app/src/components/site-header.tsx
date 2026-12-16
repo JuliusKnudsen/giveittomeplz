@@ -8,23 +8,27 @@ export function SiteHeader() {
 
   return (
     <header className="border-b border-stone-200/70 bg-white/60 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-4xl items-center justify-between px-4 py-3">
-        <Link href="/" className="text-lg font-semibold tracking-tight text-stone-900">
+      <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+        <Link href="/" className="text-lg font-semibold tracking-tight whitespace-nowrap text-stone-900">
           🎁 GiveItToMePlz
         </Link>
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-1 sm:gap-2">
           {user ? (
             <>
-              <Link href="/dashboard" className="btn-ghost">
+              <Link href="/dashboard" className="btn-ghost px-3">
                 Mine lister
               </Link>
-              <button type="button" className="btn-secondary" onClick={() => void signOut()}>
+              <Link href="/account" className="btn-ghost px-3">
+                Konto
+              </Link>
+              <button type="button" className="btn-secondary px-3" onClick={() => void signOut()}>
                 Log ud
               </button>
             </>
           ) : (
-            <Link href="/dashboard" className="btn-primary">
-              Opret ønskeliste
+            <Link href="/dashboard" className="btn-primary whitespace-nowrap">
+              <span className="sm:hidden">Opret liste</span>
+              <span className="hidden sm:inline">Opret ønskeliste</span>
             </Link>
           )}
         </nav>
