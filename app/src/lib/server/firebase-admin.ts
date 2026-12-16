@@ -2,12 +2,13 @@ import "server-only";
 import { applicationDefault, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { detectProjectId } from "./project";
 
 function adminApp() {
   const existing = getApps()[0];
   if (existing) return existing;
 
-  const projectId = process.env.FIREBASE_PROJECT_ID ?? process.env.GOOGLE_CLOUD_PROJECT;
+  const projectId = detectProjectId();
   const usingEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
   return initializeApp({
     projectId,

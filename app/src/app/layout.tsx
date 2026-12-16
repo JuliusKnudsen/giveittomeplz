@@ -39,6 +39,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/support" className="underline underline-offset-2 hover:text-stone-800">
               Støt siden
             </Link>
+            {" · "}
+            <Link href="/privacy" className="underline underline-offset-2 hover:text-stone-800">
+              Privatliv
+            </Link>
           </footer>
         </AuthProvider>
       </body>

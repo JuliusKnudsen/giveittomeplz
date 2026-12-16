@@ -1,4 +1,5 @@
 import { GoogleAuth } from "google-auth-library";
+import { detectProjectId } from "../project";
 
 export class CostsUnavailableError extends Error {}
 
@@ -54,7 +55,7 @@ export async function fetchMonthlyCosts(
 ): Promise<MonthlyCosts> {
   const table = process.env.BILLING_EXPORT_TABLE;
   if (!table) throw new CostsUnavailableError("BILLING_EXPORT_TABLE is not set");
-  const project = process.env.FUNDING_COST_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID;
+  const project = process.env.FUNDING_COST_PROJECT || detectProjectId();
   if (!project) throw new CostsUnavailableError("No project id for the cost query");
   const jobProject = table.split(".")[0];
 

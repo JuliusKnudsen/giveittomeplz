@@ -62,6 +62,7 @@ describe("buildCostQuery", () => {
 
 describe("fetchMonthlyCosts", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     delete process.env.BILLING_EXPORT_TABLE;
     delete process.env.GOOGLE_CLOUD_PROJECT;
     delete process.env.FUNDING_COST_PROJECT;
@@ -119,6 +120,8 @@ describe("fetchMonthlyCosts", () => {
     ).rejects.toThrow(/did not finish/);
     await expect(fetchMonthlyCosts("2026-01", { fetchImpl: vi.fn().mockRejectedValue(new Error("down")), token })).rejects.toBeInstanceOf(CostsUnavailableError);
     delete process.env.GOOGLE_CLOUD_PROJECT;
+    // The Firebase emulator runner sets its own project variables, so clear every source.
+    for (const name of ["GCLOUD_PROJECT", "FIREBASE_PROJECT_ID", "FIREBASE_CONFIG"]) vi.stubEnv(name, "");
     await expect(fetchMonthlyCosts("2026-01", { fetchImpl: vi.fn(), token })).rejects.toThrow(/project id/);
   });
 });

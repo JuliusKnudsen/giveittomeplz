@@ -55,6 +55,18 @@ Creators sign in at `/login` with Google, Microsoft, GitHub, or email and passwo
 - **Tips** are typed in by the owner, because neither MobilePay Box nor GoFundMe offers a way to read totals automatically. Put your user id (shown at the bottom of `/account`) in `ADMIN_UIDS`, then enter each month's total at `/admin/funding`.
 - Preview with made-up numbers locally using `FUNDING_DEMO=1` (ignored in production, and labelled "Demo-tal").
 
+## Deploying to Google (Firebase App Hosting)
+Pushing to `main` on GitHub builds and releases the app (Cloud Build, then Cloud Run behind a CDN); there is no local pipeline to run. One-time setup:
+
+1. Create a Firebase project, upgrade to the Blaze plan, set a **budget alert**, and create Firestore in an **EU region** (it cannot be changed later). Enable Authentication and the providers (see "Sign-in setup").
+2. Firebase console → **App Hosting → Create backend**: pick the same region, connect the GitHub repo, set the **root directory to `app`** and the live branch to `main`.
+3. Fill in the commented values in [app/apphosting.yaml](app/apphosting.yaml) (Firebase web config, optional features). Secrets go in Secret Manager: `firebase apphosting:secrets:set GEMINI_API_KEY`.
+4. Deploy the Firestore rules: `cd app && firebase deploy --only firestore`.
+5. App Hosting → **Settings → Domains**: add the custom domain and copy the DNS records it shows into your registrar.
+6. Register `https://<your-domain>/__/auth/handler` as the callback at Microsoft and GitHub, and add the domain under Authentication → Settings → Authorized domains.
+
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, type checks, tests (also against the Firestore emulator) and a build on every push and pull request. `.vscode/mcp.json` registers the Firebase MCP server for VS Code; log in first with `firebase login`.
+
 ## Run in a container
 ```bash
 cd app

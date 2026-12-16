@@ -32,8 +32,8 @@ Direction:
 
 # Status
 
-Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests, login (Google/Microsoft/GitHub/email, TOTP MFA), people search + public profiles, star tag, link price lookup (SSRF-safe), optional Gemini cheapest-price search, rate limiting, support page and funding bar.
-Not done yet: Firebase project + deployment, custom domain, billing export + tip entry in production, Open Graph preview images, e2e (Playwright) tests, CI, LICENSE file (MIT planned), scheduled background price refresh, gift-idea suggestions.
+Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests, login (Google/Microsoft/GitHub/email, TOTP MFA), people search + public profiles, star tag, link price lookup (SSRF-safe), optional Gemini cheapest-price search, rate limiting, support page and funding bar, privacy page, MIT license, CI workflow, `apphosting.yaml`, Firebase MCP config (`.vscode/mcp.json`).
+Domain: giveittomeplz.dk (registered at one.com). Not done yet: GitHub remote, Firebase project + deployment, DNS connection, billing export + tip entry in production, Open Graph preview images, e2e (Playwright) tests, account deletion from the UI, scheduled background price refresh, gift-idea suggestions.
 
 # Project Preferences
 
