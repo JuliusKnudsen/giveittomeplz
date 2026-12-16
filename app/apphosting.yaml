@@ -41,6 +41,10 @@ env:
   # - variable: NEXT_PUBLIC_FIREBASE_APP_ID
   #   value: ...
   #   availability: [BUILD, RUNTIME]
+  # Visitor statistics (Google Analytics). Setting this turns on the cookie banner; nothing loads before consent.
+  # - variable: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+  #   value: G-XXXXXXXXXX
+  #   availability: [BUILD, RUNTIME]
 
   # Optional features. Secrets must live in Secret Manager (firebase apphosting:secrets:set NAME).
   # - variable: GEMINI_API_KEY

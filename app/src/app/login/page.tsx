@@ -9,7 +9,7 @@ import { safeNextPath } from "@/lib/redirect";
 const HIGHLIGHTS = [
   { icon: "🙋", text: "Kun du skal have en bruger. Dine gæster er med med det samme." },
   { icon: "🎭", text: "Gæster kan reservere gaver, gerne anonymt." },
-  { icon: "🚫", text: "Ingen reklamer, ingen betalte placeringer, ingen sporing." },
+  { icon: "🚫", text: "Ingen reklamer og ingen betalte placeringer. Dine data bliver aldrig solgt eller givet videre." },
 ];
 
 function LoginContent() {

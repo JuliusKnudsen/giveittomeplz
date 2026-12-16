@@ -7,7 +7,7 @@ An open-source, ad-free wishlist app. Only list creators need an account; visito
 - Share a list by link or QR code. Visibility: anyone with the link, or private.
 - Visitors open the link **without an account** and reserve a wish, with a name or anonymously. A wish can only be reserved once (atomic transaction), and the reserver can undo it from the same browser.
 - The creator never sees who reserved what, so the surprise is kept.
-- No ads, no promoted products, no tracking.
+- No ads, no promoted products, and your data is never sold or passed on. Optional Google Analytics statistics run only after a visitor accepts the cookie banner.
 
 ## Stack
 Next.js (App Router, React, TypeScript, Tailwind) on Node.js in `app/`. Data in Google Cloud Firestore behind a thin repository layer (`app/src/lib/repository`); an in-memory implementation is used for local development and tests.
@@ -66,6 +66,13 @@ Pushing to `main` on GitHub builds and releases the app (Cloud Build, then Cloud
 6. Register `https://<your-domain>/__/auth/handler` as the callback at Microsoft and GitHub, and add the domain under Authentication → Settings → Authorized domains.
 
 GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, type checks, tests (also against the Firestore emulator) and a build on every push and pull request. `.vscode/mcp.json` registers the Firebase MCP server for VS Code; log in first with `firebase login`.
+
+## Visitor statistics and cookie consent
+Optional Google Analytics (via Firebase) is switched on by setting `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` (see `app/apphosting.yaml`). Without it there is no banner and no analytics code.
+- A banner asks for consent; "Kun nødvendige" and "Tillad statistik" look and work the same. **Nothing from Google Analytics is downloaded until someone accepts.** The choice is stored in the browser (`giveittomeplz:consent`), asked again after a year, and can be changed from the footer ("Cookie-indstillinger"). Withdrawing switches measurement off and deletes the `_ga*` cookies.
+- Google signals and ad personalisation are disabled. Analytics is never linked to users or lists.
+- In the Google Analytics admin: set data retention to the shortest value (2 months), keep Google signals off, and review the data sharing settings. Single-page navigation relies on Enhanced Measurement ("page changes based on browser history events") being on, which is the default for web streams.
+- The public wording is "your data is never sold or passed on to others" and is spelled out on `/privacy`, including the service providers involved (Google hosting, login providers, optionally Google Analytics and MobilePay). Do not claim "no tracking" or "no data sharing" while analytics is enabled.
 
 ## Run in a container
 ```bash

@@ -23,6 +23,8 @@ export default function PrivacyPage() {
   const rawEmail = process.env.CONTACT_EMAIL?.trim() ?? "";
   const email = EMAIL_PATTERN.test(rawEmail) ? rawEmail : null;
   const repo = process.env.REPO_URL?.trim() || null;
+  // Statistics exist only when a measurement id is configured (and never with the local dev login).
+  const analytics = Boolean(process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID) && process.env.NEXT_PUBLIC_AUTH_MODE !== "dev";
 
   return (
     <article className="mx-auto max-w-2xl space-y-8 leading-relaxed">
@@ -30,8 +32,10 @@ export default function PrivacyPage() {
         <h1 className="text-3xl font-bold tracking-tight">Privatlivspolitik</h1>
         <p className="text-sm text-stone-500">Senest opdateret: 16. december 2026</p>
         <p className="text-stone-700">
-          GiveItToMePlz er en gratis og reklamefri ønskelisteside. Vi gemmer så lidt som muligt, vi sælger ingen data, vi viser
-          ingen reklamer, og vi bruger ingen sporing eller statistikværktøjer.
+          GiveItToMePlz er en gratis og reklamefri ønskelisteside. <strong>Dine oplysninger, lister og ønsker bliver aldrig solgt
+          eller givet videre til andre</strong> til deres egne formål, og vi viser ingen reklamer. Vi bruger kun de tjenester, der
+          skal til for at drive siden (se nedenfor)
+          {analytics ? ", og kun hvis du siger ja, anonyme besøgstal fra Google Analytics." : "."}
         </p>
       </header>
 
@@ -116,19 +120,54 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <Section title="Hvor opbevares oplysningerne?">
+      <Section title="Hvor opbevares oplysningerne, og hvem ser dem?">
         <p>
-          Siden driftes hos Google Cloud / Firebase. Dine lister, profil og reservationer ligger i Google Cloud Firestore, og login
-          ligger hos Firebase Authentication. Google er databehandler for os. Hostingudbyderen kan af tekniske grunde have
-          driftslogs (fx fejl og anmodninger), som slettes efter udbyderens normale frister.
+          Dine data <strong>sælges aldrig</strong> og bruges ikke til reklamer. Vi giver dem ikke videre til andre til deres egne
+          formål. De eneste, der er involveret, er de tjenester, der skal til for at drive siden:
         </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <strong>Google Cloud / Firebase</strong> driver siden. Dine lister, profil og reservationer ligger i Google Cloud
+            Firestore, og login ligger hos Firebase Authentication. Google er databehandler for os og må kun bruge oplysningerne
+            til at levere tjenesten. Driften kan af tekniske grunde have logs (fx fejl og anmodninger), som slettes efter
+            Googles normale frister.
+          </li>
+          <li>
+            <strong>Login-udbyderen</strong> (Google, Microsoft eller GitHub), hvis du vælger at logge ind med en af dem.
+          </li>
+          {analytics && (
+            <li>
+              <strong>Google Analytics</strong>, kun hvis du accepterer statistik (se nedenfor).
+            </li>
+          )}
+          <li>
+            <strong>MobilePay</strong>, hvis du selv vælger at støtte siden.
+          </li>
+        </ul>
       </Section>
 
-      <Section title="Cookies og lokal lagring">
+      <Section title={analytics ? "Cookies, lokal lagring og statistik" : "Cookies og lokal lagring"}>
         <p>
-          Vi bruger ingen sporings- eller markedsføringscookies. Din browsers lokale lagring bruges til det nødvendige: at huske dit
-          login og de reservationer, du selv har lavet. Det kræver ikke samtykke, fordi siden ikke virker uden.
+          <strong>Nødvendigt:</strong> din browsers lokale lagring bruges til at huske dit login og de reservationer, du selv har
+          lavet{analytics ? ", og dit valg om cookies" : ""}. Det kræver ikke samtykke, fordi siden ikke virker uden.
         </p>
+        {analytics ? (
+          <>
+            <p>
+              <strong>Statistik (kun hvis du siger ja):</strong> hvis du trykker &quot;Tillad statistik&quot;, bruger vi Google
+              Analytics til anonyme besøgstal, fx hvor mange der besøger siden, og hvilke sider der bruges. Google Analytics sætter
+              cookies i din browser og modtager oplysninger om dit besøg (bl.a. side, enhedstype, omtrentligt område og et tilfældigt
+              besøgs-id). Vi bruger ikke Googles reklamefunktioner og kobler ikke statistikken til din bruger eller dine lister.
+            </p>
+            <p>
+              Siger du nej, indlæses Google Analytics slet ikke. Du kan til enhver tid skifte mening via
+              &quot;Cookie-indstillinger&quot; nederst på siden. Trækker du samtykket tilbage, slukker vi for målingen og fjerner
+              analysecookies fra din browser. Vi spørger igen efter højst et år.
+            </p>
+          </>
+        ) : (
+          <p>Vi bruger ingen statistik-, sporings- eller markedsføringscookies.</p>
+        )}
       </Section>
 
       <Section title="Hvor længe gemmer vi oplysningerne?">
@@ -153,8 +192,8 @@ export default function PrivacyPage() {
 
       <Section title="Retsgrundlag">
         <p>
-          Vi behandler dine oplysninger for at kunne levere siden til dig (GDPR art. 6, stk. 1, litra b) og, for den søgbare
-          profil, på baggrund af dit samtykke (litra a), som du kan trække tilbage når som helst.
+          Vi behandler dine oplysninger for at kunne levere siden til dig (GDPR art. 6, stk. 1, litra b). For den søgbare profil
+          og for statistik med Google Analytics er grundlaget dit samtykke (litra a), som du kan trække tilbage når som helst.
         </p>
       </Section>
 

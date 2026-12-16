@@ -30,9 +30,10 @@ export default async function SupportPage() {
       <header className="space-y-3">
         <h1 className="text-3xl font-bold tracking-tight">Støt siden 💛</h1>
         <p className="text-stone-700">
-          GiveItToMePlz er <strong>gratis og open source</strong>. Der er ingen reklamer, ingen betalte placeringer og ingen
-          sporing, og det skal der blive ved med at være. Serveren og databasen hos Google koster dog penge at drive. Hvis du
-          har lyst, kan du give et lille bidrag, så siden kan blive ved med at være reklamefri.
+          GiveItToMePlz er <strong>gratis og open source</strong>. Der er ingen reklamer og ingen betalte placeringer, og dine
+          data og ønsker bliver aldrig solgt eller givet videre. Det skal der blive ved med at være. Serveren og databasen hos
+          Google koster dog penge at drive. Hvis du har lyst, kan du give et lille bidrag, så siden kan blive ved med at være
+          reklamefri.
         </p>
         <p className="text-sm text-stone-500">
           Det er helt frivilligt. Du får ingen ekstra funktioner ved at give, og alle kan bruge siden på lige fod.
