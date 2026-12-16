@@ -13,6 +13,14 @@ env:
   - variable: DATA_BACKEND
     value: firestore
 
+  # Which social sign-in buttons to show (google, microsoft, github, or "none" for email only). Enable a provider in
+  # Firebase Authentication first, then add it here. Email and password is always available.
+  - variable: NEXT_PUBLIC_AUTH_PROVIDERS
+    value: google
+    availability:
+      - BUILD
+      - RUNTIME
+
   # Public site address and sign-in domain. Redirect sign-in only works when the Firebase auth handler is
   # served from this same domain (next.config.ts proxies /__/auth/ to Firebase).
   - variable: NEXT_PUBLIC_SITE_URL

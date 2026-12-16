@@ -2,14 +2,20 @@
 
 import { useState } from "react";
 import { authErrorMessage, isCancelled, normalizeTotpCode } from "@/lib/auth-errors";
+import { parseEnabledProviders } from "@/lib/auth-providers";
 import { useAuth, type SocialProvider } from "./auth-provider";
 import { GitHubIcon, GoogleIcon, MicrosoftIcon } from "./provider-icons";
 
-const PROVIDERS: { id: SocialProvider; label: string; icon: React.ReactNode }[] = [
-  { id: "google", label: "Fortsæt med Google", icon: <GoogleIcon /> },
-  { id: "microsoft", label: "Fortsæt med Microsoft", icon: <MicrosoftIcon /> },
-  { id: "github", label: "Fortsæt med GitHub", icon: <GitHubIcon /> },
-];
+// NEXT_PUBLIC_* values are inlined at build time, so the variable must be referenced statically.
+const ENABLED_PROVIDERS = parseEnabledProviders(process.env.NEXT_PUBLIC_AUTH_PROVIDERS);
+
+const PROVIDERS: { id: SocialProvider; label: string; icon: React.ReactNode }[] = (
+  [
+    { id: "google", label: "Fortsæt med Google", icon: <GoogleIcon /> },
+    { id: "microsoft", label: "Fortsæt med Microsoft", icon: <MicrosoftIcon /> },
+    { id: "github", label: "Fortsæt med GitHub", icon: <GitHubIcon /> },
+  ] as { id: SocialProvider; label: string; icon: React.ReactNode }[]
+).filter((provider) => ENABLED_PROVIDERS.includes(provider.id));
 
 function Divider({ children }: { children: React.ReactNode }) {
   return (
@@ -188,24 +194,28 @@ export function SignIn() {
         <DevLogin />
       ) : (
         <>
-          <div className="space-y-3">
-            {PROVIDERS.map((provider) => (
-              <button
-                key={provider.id}
-                type="button"
-                disabled={busy}
-                onClick={() => void run(provider.id, () => signInWithProvider(provider.id))}
-                className="relative flex h-11 w-full items-center justify-center rounded-xl border border-stone-300 bg-white
-                  text-sm font-medium text-stone-800 shadow-sm transition hover:bg-stone-50 hover:shadow
-                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 disabled:opacity-60"
-              >
-                <span className="absolute left-4 flex h-5 w-5 items-center justify-center">{provider.icon}</span>
-                {pending === provider.id ? "Sender dig videre…" : provider.label}
-              </button>
-            ))}
-          </div>
+          {PROVIDERS.length > 0 && (
+            <>
+              <div className="space-y-3">
+                {PROVIDERS.map((provider) => (
+                  <button
+                    key={provider.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run(provider.id, () => signInWithProvider(provider.id))}
+                    className="relative flex h-11 w-full items-center justify-center rounded-xl border border-stone-300 bg-white
+                      text-sm font-medium text-stone-800 shadow-sm transition hover:bg-stone-50 hover:shadow
+                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 disabled:opacity-60"
+                  >
+                    <span className="absolute left-4 flex h-5 w-5 items-center justify-center">{provider.icon}</span>
+                    {pending === provider.id ? "Sender dig videre…" : provider.label}
+                  </button>
+                ))}
+              </div>
 
-          <Divider>eller med e-mail</Divider>
+              <Divider>eller med e-mail</Divider>
+            </>
+          )}
 
           <div role="tablist" aria-label="Login eller opret bruger" className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
             {[

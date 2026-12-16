@@ -30,7 +30,7 @@ npm run emulators            # Firestore :8081, Auth :9099, UI :4000
 Then in `.env.local` set `DATA_BACKEND=firestore`, `FIRESTORE_EMULATOR_HOST=127.0.0.1:8081`, `GOOGLE_CLOUD_PROJECT=demo-giveittomeplz`.
 
 ## Sign-in setup (Firebase Auth)
-Creators sign in at `/login` with Google, Microsoft, GitHub, or email and password, land on their lists at `/dashboard`, and can protect their account with an authenticator app (TOTP). Provider sign-in uses a **full-page redirect** (no popup). In the Firebase console under **Authentication → Sign-in method**:
+Creators sign in at `/login` with Google, Microsoft, GitHub, or email and password, land on their lists at `/dashboard`, and can protect their account with an authenticator app (TOTP). Provider sign-in uses a **full-page redirect** (no popup). Which social buttons appear is controlled by `NEXT_PUBLIC_AUTH_PROVIDERS` (e.g. `google`); enable a provider in Firebase first, then add it to that list. Email and password is always available. In the Firebase console under **Authentication → Sign-in method**:
 
 1. Enable **Google** and **Email/Password**.
 2. **Microsoft**: register an app in Microsoft Entra (App registrations, accounts in any organisation and personal accounts), add a client secret, and paste the client ID and secret into Firebase. Add the redirect URI that Firebase shows.

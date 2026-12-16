@@ -28,7 +28,9 @@ export interface CurrentUser {
   label: string;
 }
 
-export type SocialProvider = "google" | "microsoft" | "github";
+import type { SocialProvider } from "@/lib/auth-providers";
+
+export type { SocialProvider };
 
 /** Shown while a sign-in is paused waiting for an authenticator-app code. */
 export interface MfaChallenge {
