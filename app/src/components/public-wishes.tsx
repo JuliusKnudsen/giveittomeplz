@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { WishImage } from "@/components/wish-image";
+import { useAuth } from "@/components/auth-provider";
 import { StarBadge } from "@/components/star-badge";
 import { PriceLabel } from "@/components/price-label";
 import { api, ApiError } from "@/lib/api-client";
@@ -10,7 +12,17 @@ import type { PublicWish } from "@/lib/domain";
 import { useT } from "@/lib/i18n/client";
 import { removeReservationToken, saveReservationToken, useReservationTokens } from "@/lib/reservation-store";
 
-function WishCard({ listId, wish, token }: { listId: string; wish: PublicWish; token: string | undefined }) {
+function WishCard({
+  listId,
+  wish,
+  token,
+  readOnly,
+}: {
+  listId: string;
+  wish: PublicWish;
+  token: string | undefined;
+  readOnly: boolean;
+}) {
   const { t } = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -75,7 +87,7 @@ function WishCard({ listId, wish, token }: { listId: string; wish: PublicWish; t
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          {!wish.reserved && (
+          {!readOnly && !wish.reserved && (
             <button type="button" className="btn-primary" onClick={() => setOpen(!open)} aria-expanded={open}>
               {t("visitor.wish.reserve")}
             </button>
@@ -119,17 +131,34 @@ function WishCard({ listId, wish, token }: { listId: string; wish: PublicWish; t
   );
 }
 
-export function PublicWishes({ listId, wishes }: { listId: string; wishes: PublicWish[] }) {
+export function PublicWishes({ listId, ownerId, wishes }: { listId: string; ownerId: string; wishes: PublicWish[] }) {
   const { t } = useT();
+  const { user, loading } = useAuth();
   const tokens = useReservationTokens(listId);
 
+  // The owner must not see who reserved what, so their view is read-only and carries no reservation state.
+  const isOwner = user?.uid === ownerId;
+
+  if (loading) return <p className="text-stone-500">{t("common.loading")}</p>;
   if (wishes.length === 0) return <p className="text-stone-500">{t("visitor.wishes.empty")}</p>;
 
+  const visible = isOwner ? wishes.map((wish) => ({ ...wish, reserved: false, reservedBy: null })) : wishes;
+
   return (
-    <ul className="space-y-3">
-      {wishes.map((wish) => (
-        <WishCard key={wish.id} listId={listId} wish={wish} token={tokens[wish.id]} />
-      ))}
-    </ul>
+    <div className="space-y-4">
+      {isOwner && (
+        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          {t("visitor.owner.notice")}{" "}
+          <Link href={`/dashboard/${listId}`} className="font-medium underline">
+            {t("visitor.owner.edit")}
+          </Link>
+        </div>
+      )}
+      <ul className="space-y-3">
+        {visible.map((wish) => (
+          <WishCard key={wish.id} listId={listId} wish={wish} token={isOwner ? undefined : tokens[wish.id]} readOnly={isOwner} />
+        ))}
+      </ul>
+    </div>
   );
 }

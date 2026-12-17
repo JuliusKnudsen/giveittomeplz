@@ -62,7 +62,7 @@ export default async function PublicListPage({ params }: PageProps<"/l/[id]">) {
         {t("visitor.list.intro")}
       </p>
 
-      <PublicWishes listId={list.id} wishes={wishes.map(toPublicWish)} />
+      <PublicWishes listId={list.id} ownerId={list.ownerId} wishes={wishes.map(toPublicWish)} />
     </div>
   );
 }
