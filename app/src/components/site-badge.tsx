@@ -101,6 +101,18 @@ export function SiteBadge({ check }: { check: SiteCheck }) {
             </section>
           )}
 
+          <section className="text-sm">
+            <a
+              href={`https://www.trustpilot.com/review/${encodeURIComponent(check.host)}`}
+              target="_blank"
+              rel="noreferrer noopener nofollow"
+              className="font-medium text-rose-700 underline"
+            >
+              {t("trust.reviewsLink")}
+            </a>
+            <p className="mt-0.5 text-xs text-stone-500">{t("trust.reviewsNote")}</p>
+          </section>
+
           <p className="text-xs text-stone-500">{t("trust.checkedAt", { date: formatDate(check.checkedAt.slice(0, 10), locale) })}</p>
           <p className="rounded-lg bg-stone-50 p-3 text-xs text-stone-600">{t("trust.disclaimer")}</p>
 

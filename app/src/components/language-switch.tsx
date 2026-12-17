@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { saveLocaleChoice, type Locale } from "@/lib/i18n/config";
 import { useT } from "@/lib/i18n/client";
 
+const FLAG_BOX = "h-4 w-6 rounded-[2px]";
+
 function DanishFlag() {
   return (
-    <svg viewBox="0 0 37 28" className="h-4 w-[21px] rounded-[2px]" aria-hidden="true">
+    <svg viewBox="0 0 37 28" preserveAspectRatio="xMidYMid slice" className={FLAG_BOX} aria-hidden="true">
       <rect width="37" height="28" fill="#C8102E" />
       <rect x="12" width="4" height="28" fill="#fff" />
       <rect y="12" width="37" height="4" fill="#fff" />
@@ -16,7 +18,7 @@ function DanishFlag() {
 
 function BritishFlag() {
   return (
-    <svg viewBox="0 0 60 30" className="h-4 w-8 rounded-[2px]" aria-hidden="true">
+    <svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" className={FLAG_BOX} aria-hidden="true">
       <clipPath id="flag-gb-frame">
         <path d="M0,0 v30 h60 v-30 z" />
       </clipPath>

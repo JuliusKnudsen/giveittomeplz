@@ -77,6 +77,17 @@ describe("page facts", () => {
     expect(keys(pageFacts(html("<p>Read more about our products</p>")))).not.toContain("hasAbout");
   });
 
+  it("notices physical stores or a Danish street address, and never penalises their absence", () => {
+    expect(keys(pageFacts(html('<a href="/vores-butikker">Butikker</a>')))).toContain("hasStores");
+    expect(keys(pageFacts(html("<p>Åbningstider: man-fre 10-18</p>")))).toContain("hasStores");
+    const address = keys(pageFacts(html("<p>Storegade 12, 2100 København Ø</p>")));
+    expect(address).toContain("hasAddress");
+    expect(address).not.toContain("hasStores");
+    const none = keys(pageFacts(html("<p>Fri fragt over 500 kr.</p>")));
+    expect(none).not.toContain("hasStores");
+    expect(none).not.toContain("hasAddress");
+  });
+
   it("does not guess when the page has no readable content", () => {
     expect(pageFacts("<html><body><div id='root'></div><script>app()</script></body></html>")).toEqual([
       { key: "pageNotReadable", tone: "neutral" },

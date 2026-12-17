@@ -99,6 +99,11 @@ const TRUST_MARKS: [RegExp, string][] = [
 ];
 const MIN_DISCOUNT_CLAIMS = 3;
 
+const STORES_HREF = /butikker|find-?butik|butiksfinder|store-?locator|\/stores?\b|varehus|showroom/;
+const STORES_TEXT = /vores butikker|find (?:en |din )?butik|butiksfinder|åbningstider|fysiske butikker|besøg (?:os|vores)|our stores|store locator|opening hours|showroom/;
+// A Danish street address followed by postcode and town, e.g. "Hovedvejen 12, 2100 københavn". Every part is bounded.
+const ADDRESS_PATTERN = /\b[a-zæøå]{3,25}(?:vej|gade|allé|alle|vænge|stræde|torv|plads|boulevard|park|have)\s\d{1,3}[a-z]?\b[^0-9]{0,12}\b\d{4}\s[a-zæøå]{3,20}/;
+
 /** Danish company numbers have 8 digits with a modulus-11 check digit, which filters out random numbers. */
 export function validCvr(digits: string): boolean {
   if (!/^\d{8}$/.test(digits)) return false;
@@ -133,6 +138,10 @@ export function pageFacts(html: string): SiteFact[] {
   facts.push(mentions(page, RETURNS_PATTERN) ? { key: "hasReturns", tone: "good" } : { key: "noReturns", tone: "bad" });
   facts.push(mentions(page, PRIVACY_PATTERN) ? { key: "hasPrivacy", tone: "good" } : { key: "noPrivacy", tone: "neutral" });
   if (mentions(page, ABOUT_HREF, ABOUT_TEXT)) facts.push({ key: "hasAbout", tone: "good" });
+
+  // Real-world presence is a plus. Its absence says nothing: many honest shops are online only.
+  if (mentions(page, STORES_HREF, STORES_TEXT)) facts.push({ key: "hasStores", tone: "good" });
+  else if (ADDRESS_PATTERN.test(page.text)) facts.push({ key: "hasAddress", tone: "good" });
 
   const cvr = findCvr(page.text);
   if (cvr) facts.push({ key: "hasCvr", tone: "good", params: { cvr } });

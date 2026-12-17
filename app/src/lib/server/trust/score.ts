@@ -15,6 +15,8 @@ const POINTS: Record<string, number> = {
   noReturns: -1,
   hasPrivacy: 0.5,
   hasAbout: 0.5,
+  hasStores: 2,
+  hasAddress: 1,
   hasCvr: 2,
   hasTrustMark: 1,
   extremeDiscounts: -3,

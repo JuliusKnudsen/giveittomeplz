@@ -31,6 +31,8 @@ export const FACT_MEANINGS: Record<string, string> = {
   hasPrivacy: "a privacy policy was found",
   noPrivacy: "no privacy policy was found on the page",
   hasAbout: "an about-us page was found",
+  hasStores: "the shop appears to have physical stores or opening hours",
+  hasAddress: "a Danish street address was found on the page",
   hasCvr: "a valid Danish company number (CVR) is shown",
   hasTrustMark: "the page mentions a trust mark such as e-mærket or Trustpilot",
   extremeDiscounts: "the page advertises many discounts of 70% or more",
