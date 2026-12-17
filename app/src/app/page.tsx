@@ -23,11 +23,11 @@ export default function Home() {
     <div className="space-y-16 py-8">
       <section className="mx-auto max-w-2xl text-center">
         <h1 className="text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl">
-          Ønskelisten, der bare virker.
+          Den simple ønskeliste.
         </h1>
         <p className="mt-4 text-lg text-stone-600">
-          Lav en ønskeliste til fødselsdag, jul eller bryllup, og del et link. Ingen reklamer, ingen tvungne profiler til
-          dine gæster.
+          Skriv dine ønsker ned, del et link, og lad andre købe gaverne til dig. Ingen reklamer, ingen betalte
+          placeringer og ingen profiler til dine gæster.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <HeroActions />

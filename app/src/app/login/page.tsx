@@ -28,7 +28,7 @@ function LoginContent() {
         <div aria-hidden className="absolute -bottom-20 -left-10 h-64 w-64 rounded-full bg-white/10" />
         <div className="relative">
           <div className="text-3xl">🎁</div>
-          <h2 className="mt-4 text-3xl leading-tight font-bold tracking-tight">Ønskelisten, der bare virker.</h2>
+          <h2 className="mt-4 text-3xl leading-tight font-bold tracking-tight">Den simple ønskeliste.</h2>
           <p className="mt-2 text-rose-50">Lav en liste, del et link, og lad andre reservere gaver.</p>
         </div>
         <ul className="relative mt-10 space-y-4">
