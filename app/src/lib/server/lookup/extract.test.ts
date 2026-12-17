@@ -66,6 +66,46 @@ describe("extractLinkInfo", () => {
     expect(extractLinkInfo(html, "https://x.example.com/").price).toBe(99);
   });
 
+  describe("VAT (moms)", () => {
+    const price = (head: string) => extractLinkInfo(page(head), "https://shop.example.dk/p").price;
+
+    it("ignores a price the page marks as excluding VAT", () => {
+      expect(
+        price(`<script type="application/ld+json">{"@type":"Product","name":"G","offers":{"@type":"Offer","priceCurrency":"DKK","priceSpecification":[
+          {"@type":"PriceSpecification","price":479.2,"valueAddedTaxIncluded":false},
+          {"@type":"PriceSpecification","price":599,"valueAddedTaxIncluded":true}]}}</script>`),
+      ).toBe(599);
+      expect(
+        price(`<script type="application/ld+json">{"@type":"Product","name":"G","offers":{"@type":"Offer","price":"479.2","priceCurrency":"DKK","valueAddedTaxIncluded":"false"}}</script>
+          <meta property="product:price:amount" content="599"><meta property="product:price:currency" content="DKK">`),
+      ).toBe(599);
+    });
+
+    it("ignores pre-tax meta tags and separately named ex-VAT properties", () => {
+      expect(
+        price(`<meta property="product:pretax_price:amount" content="479.20"><meta property="product:price:amount" content="599.00"><meta property="product:price:currency" content="DKK">`),
+      ).toBe(599);
+      expect(price(`<script type="application/ld+json">{"@type":"Product","name":"G","offers":{"@type":"Offer","price":599,"priceExclVat":479.2,"priceCurrency":"DKK"}}</script>`)).toBe(599);
+    });
+
+    it("drops an unlabelled amount that is exactly the other one without 25% VAT (599 vs 479.2)", () => {
+      expect(
+        price(`<script type="application/ld+json">{"@type":"Product","name":"G","offers":[{"@type":"Offer","price":479.2,"priceCurrency":"DKK"},{"@type":"Offer","price":599,"priceCurrency":"DKK"}]}</script>`),
+      ).toBe(599);
+      expect(price(`<meta property="og:price:amount" content="479,2"><meta property="product:price:amount" content="599"><meta property="product:price:currency" content="DKK">`)).toBe(599);
+    });
+
+    it("still takes the lowest of genuinely different offers", () => {
+      expect(
+        price(`<script type="application/ld+json">{"@type":"Product","name":"G","offers":[{"@type":"Offer","price":500,"priceCurrency":"DKK"},{"@type":"Offer","price":599,"priceCurrency":"DKK"}]}</script>`),
+      ).toBe(500);
+    });
+
+    it("shows nothing for a lone price flagged ex-VAT, rather than a wrong one", () => {
+      expect(price(`<script type="application/ld+json">{"@type":"Product","name":"G","offers":{"@type":"Offer","price":479.2,"priceCurrency":"DKK","valueAddedTaxIncluded":false}}</script>`)).toBeNull();
+    });
+  });
+
   it("falls back to product meta tags", () => {
     const html = page(`
       <meta property="product:price:amount" content="1.299,00">
