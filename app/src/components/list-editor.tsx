@@ -30,6 +30,7 @@ function Editor({ listId }: { listId: string }) {
   const [occasionDate, setOccasionDate] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("unlisted");
   const [saved, setSaved] = useState(false);
+  const [tab, setTab] = useState<"wishes" | "settings">("wishes");
 
   useEffect(() => {
     if (!user) return;
@@ -153,10 +154,37 @@ function Editor({ listId }: { listId: string }) {
       )}
 
       {list.visibility !== "private" && <ShareBox listId={list.id} />}
-      <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">{t("lists.editor.surpriseNote")}</p>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold">{t("lists.editor.wishes", { count: wishes.length })}</h2>
+      <div role="tablist" aria-label={list.title} className="flex gap-1 border-b border-stone-200">
+        {(["wishes", "settings"] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            id={`tab-${name}`}
+            aria-selected={tab === name}
+            aria-controls={`panel-${name}`}
+            tabIndex={tab === name ? 0 : -1}
+            onClick={() => setTab(name)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                const next = name === "wishes" ? "settings" : "wishes";
+                setTab(next);
+                document.getElementById(`tab-${next}`)?.focus();
+              }
+            }}
+            className={`-mb-px rounded-t-lg border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+              tab === name ? "border-rose-600 text-rose-700" : "border-transparent text-stone-500 hover:text-stone-800"
+            }`}
+          >
+            {name === "wishes" ? t("lists.editor.tabWishes", { count: wishes.length }) : t("lists.editor.tabSettings")}
+          </button>
+        ))}
+      </div>
+
+      {tab === "wishes" && (
+      <section id="panel-wishes" role="tabpanel" aria-labelledby="tab-wishes" className="space-y-4">
+        <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">{t("lists.editor.surpriseNote")}</p>
         {wishes.length === 0 && <p className="text-stone-500">{t("lists.editor.noWishes")}</p>}
         <ul className="space-y-3">
           {wishes.map((wish) => (
@@ -215,9 +243,12 @@ function Editor({ listId }: { listId: string }) {
           <WishForm submitLabel={t("lists.editor.addWish")} onSubmit={addWish} />
         </div>
       </section>
+      )}
 
-      <section className="card">
-        <h2 className="mb-3 text-xl font-semibold">{t("lists.editor.settings")}</h2>
+      {tab === "settings" && (
+      <section id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" className="card">
+        <h2 className="text-xl font-semibold">{t("lists.editor.settings")}</h2>
+        <p className="mb-4 mt-1 text-sm text-stone-500">{t("lists.editor.settingsIntro")}</p>
         <form onSubmit={saveList} className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="label" htmlFor="list-title">
@@ -275,12 +306,20 @@ function Editor({ listId }: { listId: string }) {
               {t("lists.editor.saveSettings")}
             </button>
             {saved && <span className="text-sm text-green-700">{t("lists.editor.saved")}</span>}
-            <button type="button" className="btn-danger ml-auto" onClick={() => void deleteList()}>
-              {t("lists.editor.deleteList")}
-            </button>
           </div>
         </form>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/50 p-4">
+          <div>
+            <h3 className="text-sm font-semibold text-red-800">{t("lists.editor.dangerZone")}</h3>
+            <p className="text-xs text-red-700">{t("lists.editor.dangerHint")}</p>
+          </div>
+          <button type="button" className="btn-danger" onClick={() => void deleteList()}>
+            {t("lists.editor.deleteList")}
+          </button>
+        </div>
       </section>
+      )}
     </div>
   );
 }
