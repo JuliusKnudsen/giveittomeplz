@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useT } from "@/lib/i18n/client";
 import { useAuth } from "./auth-provider";
+import { LanguageSwitch } from "./language-switch";
 
 export function SiteHeader() {
   const { user, signOut } = useAuth();
+  const { t } = useT();
 
   return (
     <header className="border-b border-stone-200/70 bg-white/60 backdrop-blur">
@@ -14,31 +17,32 @@ export function SiteHeader() {
         </Link>
         <nav className="flex items-center gap-1 sm:gap-2">
           <Link href="/search" className="btn-ghost px-3 whitespace-nowrap">
-            Find en person
+            {t("common.header.search")}
           </Link>
           {user ? (
             <>
               <Link href="/dashboard" className="btn-ghost px-3">
-                Mine lister
+                {t("common.header.myLists")}
               </Link>
               <Link href="/account" className="btn-ghost px-3">
-                Konto
+                {t("common.header.account")}
               </Link>
               <button type="button" className="btn-secondary px-3" onClick={() => void signOut()}>
-                Log ud
+                {t("common.header.signOut")}
               </button>
             </>
           ) : (
             <>
               <Link href="/login" className="btn-ghost px-3 whitespace-nowrap">
-                Log ind
+                {t("common.header.signIn")}
               </Link>
               <Link href="/login" className="btn-primary whitespace-nowrap">
-                <span className="sm:hidden">Opret liste</span>
-                <span className="hidden sm:inline">Opret ønskeliste</span>
+                <span className="sm:hidden">{t("common.header.createShort")}</span>
+                <span className="hidden sm:inline">{t("common.header.create")}</span>
               </Link>
             </>
           )}
+          <LanguageSwitch />
         </nav>
       </div>
     </header>
