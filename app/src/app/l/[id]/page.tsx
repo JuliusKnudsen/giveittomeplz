@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/l/[id]">): Promis
 
 export default async function PublicListPage({ params }: PageProps<"/l/[id]">) {
   const { id } = await params;
-  const [data, { t, rich, locale }] = await Promise.all([loadList(id), getT()]);
+  const [data, { rich, locale }] = await Promise.all([loadList(id), getT()]);
   if (!data) notFound();
 
   const { list, wishes, profile } = data;
@@ -57,10 +57,6 @@ export default async function PublicListPage({ params }: PageProps<"/l/[id]">) {
           <SaveListButton listId={list.id} ownerId={list.ownerId} />
         </div>
       </header>
-
-      <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">
-        {t("visitor.list.intro")}
-      </p>
 
       <PublicWishes listId={list.id} ownerId={list.ownerId} wishes={wishes.map(toPublicWish)} />
     </div>

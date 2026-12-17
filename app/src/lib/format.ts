@@ -4,11 +4,11 @@ export const formatPrice = (value: number, locale: Locale = DEFAULT_LOCALE) =>
   new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency: "DKK", maximumFractionDigits: 2 }).format(value);
 
 /** Whole-krone amounts for summaries, e.g. "1.234 kr." or "12 EUR". */
-export function formatMoney(value: number, currency: string, locale: Locale = DEFAULT_LOCALE): string {
+export function formatMoney(value: number, currency: string, locale: Locale = DEFAULT_LOCALE, decimals = 0): string {
   try {
-    return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
+    return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency, maximumFractionDigits: decimals, minimumFractionDigits: decimals }).format(value);
   } catch {
-    return `${Math.round(value)} ${currency}`;
+    return `${decimals ? value.toFixed(decimals) : Math.round(value)} ${currency}`;
   }
 }
 

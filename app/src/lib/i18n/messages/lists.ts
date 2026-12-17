@@ -112,6 +112,9 @@ export const lists = defineArea({
     "cheapest.usePrice": "Brug prisen",
     "cheapest.sources": "Kilder:",
     "cheapest.suggestionsTitle": "Google-søgeforslag",
+    "cheapest.original": "(hos butikken: {amount})",
+    "cheapest.amazonLink": "Tjek selv Amazon.de ↗",
+    "cheapest.amazonNote": "Amazon.de sender til Danmark, men tjek fragt og moms ved kassen.",
 
     "price.approx": "ca.",
     "price.checkedTitle": "Prisen blev læst fra butikkens side {date}",
@@ -232,6 +235,9 @@ export const lists = defineArea({
     "cheapest.usePrice": "Use this price",
     "cheapest.sources": "Sources:",
     "cheapest.suggestionsTitle": "Google search suggestions",
+    "cheapest.original": "(shop lists: {amount})",
+    "cheapest.amazonLink": "Check Amazon.de yourself ↗",
+    "cheapest.amazonNote": "Amazon.de ships to Denmark, but check shipping and VAT at checkout.",
 
     "price.approx": "approx.",
     "price.checkedTitle": "The price was read from the shop's page on {date}",

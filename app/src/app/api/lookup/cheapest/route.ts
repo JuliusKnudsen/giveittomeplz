@@ -2,7 +2,7 @@ import { z } from "zod";
 import { translatorFor } from "@/lib/i18n/server";
 import { authenticate } from "@/lib/server/auth";
 import { json, parseBody, problem, unauthorized } from "@/lib/server/http";
-import { CheapestFailedError, cheapestConfigured, findCheapest } from "@/lib/server/lookup/cheapest";
+import { amazonSearchUrl, CheapestFailedError, cheapestConfigured, findCheapest } from "@/lib/server/lookup/cheapest";
 import { hit, limited } from "@/lib/server/rate-limit";
 
 const schema = z.object({
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
   try {
     const result = await findCheapest({ title: body.data.title, productUrl: body.data.url || null });
-    const response = json(result);
+    const response = json({ ...result, amazonSearchUrl: amazonSearchUrl(body.data.title) });
     response.headers.set("cache-control", "no-store");
     return response;
   } catch (error) {

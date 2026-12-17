@@ -67,11 +67,15 @@ function WishCard({
 
   const mine = Boolean(token) && wish.reserved;
 
+  const taken = wish.reserved && !mine;
+
   return (
-    <li className={`card ${wish.reserved && !mine ? "opacity-70" : ""}`}>
+    <li className={`card transition ${taken ? "border-dashed bg-stone-50/80" : ""}`}>
       <div className="flex gap-4">
-        <WishImage src={wish.imageUrl} alt={wish.title} />
-        <div className="min-w-0 flex-1">
+        <div className={taken ? "opacity-60 grayscale" : ""}>
+          <WishImage src={wish.imageUrl} alt={wish.title} />
+        </div>
+        <div className={`min-w-0 flex-1 ${taken ? "opacity-60" : ""}`}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium text-stone-900">{wish.title}</span>
             {wish.priority === "high" && <StarBadge />}
@@ -98,7 +102,8 @@ function WishCard({
             </button>
           )}
           {wish.reserved && !mine && (
-            <span className="rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-600">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-stone-100 px-3 py-1 text-sm font-medium text-stone-700">
+              <span aria-hidden="true">🔒</span>
               {wish.reservedBy ? t("visitor.wish.reservedBy", { name: wish.reservedBy }) : t("visitor.wish.reserved")}
             </span>
           )}
@@ -145,20 +150,22 @@ export function PublicWishes({ listId, ownerId, wishes }: { listId: string; owne
   const isOwner = user?.uid === ownerId;
 
   if (loading) return <p className="text-stone-500">{t("common.loading")}</p>;
-  if (wishes.length === 0) return <p className="text-stone-500">{t("visitor.wishes.empty")}</p>;
 
   const visible = isOwner ? wishes.map((wish) => ({ ...wish, reserved: false, reservedBy: null })) : wishes;
 
   return (
     <div className="space-y-4">
-      {isOwner && (
+      {isOwner ? (
         <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
           {t("visitor.owner.notice")}{" "}
           <Link href={`/dashboard/${listId}`} className="font-medium underline">
             {t("visitor.owner.edit")}
           </Link>
         </div>
+      ) : (
+        <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">{t("visitor.list.intro")}</p>
       )}
+      {wishes.length === 0 && <p className="text-stone-500">{t("visitor.wishes.empty")}</p>}
       <ul className="space-y-3">
         {visible.map((wish) => (
           <WishCard key={wish.id} listId={listId} wish={wish} token={isOwner ? undefined : tokens[wish.id]} readOnly={isOwner} />

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
-import { formatPrice } from "@/lib/format";
+import { formatMoney, formatPrice } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { Translator } from "@/lib/i18n/translate";
@@ -44,12 +44,29 @@ interface Offer {
   store: string;
   price: number;
   url: string | null;
+  original: { amount: number; currency: string } | null;
 }
 
 interface CheapestResponse {
   offers: Offer[];
   searchSuggestionsHtml: string | null;
   sources: { title: string; url: string }[];
+  amazonSearchUrl: string;
+}
+
+const amazonSearchLink = (title: string) => `https://www.amazon.de/s?k=${encodeURIComponent(title.replace(/\s+/g, " ").trim().slice(0, 150))}`;
+
+function AmazonLink({ title, href }: { title: string; href?: string }) {
+  const { t } = useT();
+  if (!title.trim()) return null;
+  return (
+    <p className="text-sm">
+      <a href={href ?? amazonSearchLink(title)} target="_blank" rel="noreferrer noopener nofollow" className="font-medium text-rose-700 underline">
+        {t("lists.cheapest.amazonLink")}
+      </a>
+      <span className="block text-xs text-stone-500">{t("lists.cheapest.amazonNote")}</span>
+    </p>
+  );
 }
 
 /**
@@ -74,7 +91,7 @@ export function CheapestPanel({
   const [result, setResult] = useState<CheapestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (!capabilities?.cheapest) return null;
+  if (!capabilities?.cheapest) return <AmazonLink title={title} />;
 
   async function search() {
     setBusy(true);
@@ -127,7 +144,14 @@ export function CheapestPanel({
                   {result.offers.map((offer) => (
                     <li key={`${offer.store}-${offer.price}`} className="flex items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white px-3 py-2">
                       <div className="min-w-0">
-                        <div className="font-medium text-stone-900">{formatPrice(offer.price, locale)}</div>
+                        <div className="font-medium text-stone-900">
+                          {formatPrice(offer.price, locale)}
+                          {offer.original && (
+                            <span className="ml-2 text-xs font-normal text-stone-500">
+                              {t("lists.cheapest.original", { amount: formatMoney(offer.original.amount, offer.original.currency, locale, 2) })}
+                            </span>
+                          )}
+                        </div>
                         <div className="truncate text-stone-500">
                           {offer.url ? (
                             <a href={offer.url} target="_blank" rel="noreferrer noopener nofollow" className="underline">
@@ -145,6 +169,7 @@ export function CheapestPanel({
                   ))}
                 </ul>
               )}
+              <AmazonLink title={title} href={result.amazonSearchUrl} />
               {result.sources.length > 0 && (
                 <p className="text-xs text-stone-500">
                   {t("lists.cheapest.sources")}{" "}
