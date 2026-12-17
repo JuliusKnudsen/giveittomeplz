@@ -3,6 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   linkPriceUpdate: vi.fn(),
   findCheapest: vi.fn(),
+  siteCheckForUrl: vi.fn(),
+  checkSite: vi.fn(),
+}));
+
+vi.mock("@/lib/server/trust", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/server/trust")>()),
+  siteCheckForUrl: mocks.siteCheckForUrl,
+  checkSite: mocks.checkSite,
 }));
 
 vi.mock("@/lib/server/lookup/link", async (importOriginal) => ({
@@ -17,6 +25,7 @@ vi.mock("@/lib/server/lookup/cheapest", async (importOriginal) => ({
 import * as capabilitiesRoute from "@/app/api/lookup/capabilities/route";
 import * as cheapestRoute from "@/app/api/lookup/cheapest/route";
 import * as linkRoute from "@/app/api/lookup/link/route";
+import * as siteCheckRoute from "@/app/api/lookup/site-check/route";
 import * as listsRoute from "@/app/api/lists/route";
 import * as priceRoute from "@/app/api/lists/[id]/wishes/[wishId]/price/route";
 import * as wishRoute from "@/app/api/lists/[id]/wishes/[wishId]/route";
@@ -24,6 +33,7 @@ import * as wishesRoute from "@/app/api/lists/[id]/wishes/route";
 import { setRepository } from "@/lib/repository";
 import { MemoryRepository } from "@/lib/repository/memory";
 import { CheapestFailedError } from "@/lib/server/lookup/cheapest";
+import { UnsafeUrlError } from "@/lib/server/net/safe-fetch";
 import { resetRateLimits } from "@/lib/server/rate-limit";
 
 process.env.AUTH_MODE = "dev";
@@ -53,6 +63,8 @@ beforeEach(() => {
   resetRateLimits();
   mocks.linkPriceUpdate.mockReset();
   mocks.findCheapest.mockReset();
+  mocks.siteCheckForUrl.mockReset().mockResolvedValue(null);
+  mocks.checkSite.mockReset();
   delete process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_DAILY_LIMIT;
 });
@@ -216,5 +228,103 @@ describe("automatic price from the product link", () => {
       const some = await (await priceRoute.POST(req("POST", undefined, alice), c)).json();
       expect(some).toMatchObject({ found: true, wish: { price: 2199, priceInfo: { source: "link" } } });
     });
+  });
+});
+
+const check = {
+  level: "good" as const,
+  host: "elgiganten.dk",
+  checkedAt: "2026-12-17T10:00:00.000Z",
+  facts: [{ key: "knownRetailer", tone: "good" as const }],
+  summary: null,
+};
+
+describe("POST /api/lookup/site-check", () => {
+  it("requires sign-in, validates the body and returns the check", async () => {
+    expect((await siteCheckRoute.POST(req("POST", { url: "https://shop.dk" }))).status).toBe(401);
+    expect((await siteCheckRoute.POST(req("POST", {}, alice))).status).toBe(400);
+    expect((await siteCheckRoute.POST(req("POST", { url: `https://shop.dk/${"a".repeat(2000)}` }, alice))).status).toBe(400);
+    mocks.checkSite.mockResolvedValue(check);
+    const response = await siteCheckRoute.POST(req("POST", { url: "https://www.elgiganten.dk/p" }, alice));
+    expect(response.status).toBe(200);
+    expect((await response.json()).check).toEqual(check);
+    expect(mocks.checkSite).toHaveBeenCalledWith("https://www.elgiganten.dk/p");
+  });
+
+  it("answers 400 unsafe_url for addresses we must not fetch", async () => {
+    mocks.checkSite.mockRejectedValue(new UnsafeUrlError("no"));
+    const response = await siteCheckRoute.POST(req("POST", { url: "http://10.0.0.1/" }, alice));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("unsafe_url");
+  });
+
+  it("rate limits per user", async () => {
+    mocks.checkSite.mockResolvedValue(check);
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await siteCheckRoute.POST(req("POST", { url: "https://shop.dk" }, alice))).status);
+    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
+    expect(statuses[10]).toBe(429);
+    expect((await siteCheckRoute.POST(req("POST", { url: "https://shop.dk" }, bob))).status).toBe(200);
+  });
+});
+
+describe("shop check when saving wishes", () => {
+  const createWish = async (listId: string, body: object) => {
+    const response = await wishesRoute.POST(req("POST", body, alice), ctx({ id: listId }));
+    return (await response.json()).wish;
+  };
+
+  it("stores the check for a new wish with a link, and nothing without one", async () => {
+    const listId = await newList();
+    mocks.siteCheckForUrl.mockResolvedValue(check);
+    expect((await createWish(listId, { title: "A", url: "https://www.elgiganten.dk/p" })).siteCheck).toEqual(check);
+    expect(mocks.siteCheckForUrl).toHaveBeenCalledWith("https://www.elgiganten.dk/p");
+    mocks.siteCheckForUrl.mockClear();
+    expect((await createWish(listId, { title: "B" })).siteCheck).toBeNull();
+    expect(mocks.siteCheckForUrl).not.toHaveBeenCalled();
+  });
+
+  it("saves the wish with no check when the check fails", async () => {
+    const listId = await newList();
+    expect((await createWish(listId, { title: "A", url: "https://x.dk" })).siteCheck).toBeNull();
+  });
+
+  it("runs the price lookup and the shop check together", async () => {
+    const listId = await newList();
+    mocks.siteCheckForUrl.mockResolvedValue(check);
+    mocks.linkPriceUpdate.mockResolvedValue(linkFound);
+    expect(await createWish(listId, { title: "A", url: "https://www.elgiganten.dk/p", autoPrice: true })).toMatchObject({
+      price: 2199,
+      siteCheck: { level: "good" },
+    });
+  });
+
+  it("re-checks only when the link changes and clears the check when the link is removed", async () => {
+    const listId = await newList();
+    mocks.siteCheckForUrl.mockResolvedValue(check);
+    const wish = await createWish(listId, { title: "W", url: "https://a.dk" });
+    const c = ctx({ id: listId, wishId: wish.id });
+    mocks.siteCheckForUrl.mockClear();
+
+    const same = await wishRoute.PATCH(req("PATCH", { note: "n", url: "https://a.dk" }, alice), c);
+    expect((await same.json()).wish.siteCheck).toEqual(check);
+    expect(mocks.siteCheckForUrl).not.toHaveBeenCalled();
+
+    mocks.siteCheckForUrl.mockResolvedValue({ ...check, level: "caution", host: "b.dk" });
+    const moved = await wishRoute.PATCH(req("PATCH", { url: "https://b.dk" }, alice), c);
+    expect((await moved.json()).wish.siteCheck).toMatchObject({ level: "caution", host: "b.dk" });
+
+    mocks.siteCheckForUrl.mockClear();
+    const removed = await wishRoute.PATCH(req("PATCH", { url: null }, alice), c);
+    expect((await removed.json()).wish).toMatchObject({ url: null, siteCheck: null });
+    expect(mocks.siteCheckForUrl).not.toHaveBeenCalled();
+  });
+
+  it("cannot be set by the client", async () => {
+    const listId = await newList();
+    expect((await createWish(listId, { title: "W", siteCheck: check })).siteCheck).toBeNull();
+    const wish = await createWish(listId, { title: "V" });
+    const patched = await wishRoute.PATCH(req("PATCH", { siteCheck: check }, alice), ctx({ id: listId, wishId: wish.id }));
+    expect((await patched.json()).wish.siteCheck).toBeNull();
   });
 });

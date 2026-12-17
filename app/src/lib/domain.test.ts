@@ -84,6 +84,7 @@ describe("wish projections", () => {
     priority: "normal",
     autoPrice: false,
     priceInfo: null,
+    siteCheck: null,
     position: 1,
     createdAt: "",
     updatedAt: "",

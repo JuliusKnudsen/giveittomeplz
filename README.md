@@ -4,6 +4,7 @@ An open-source, ad-free wishlist app. Only list creators need an account; visito
 
 ## Features
 - Creators sign in (Firebase Auth), create lists and add wishes (title, link, image, price, note).
+- Prices can be filled in automatically from a product link (a price typed by the owner always wins; automatic ones are labelled as from the link or read by AI), and wishes with a link get an automatic, non-binding shop check shown as a traffic light.
 - Share a list by link or QR code. Visibility: anyone with the link, or private.
 - Visitors open the link **without an account** and reserve a wish, with a name or anonymously. A wish can only be reserved once (atomic transaction), and the reserver can undo it from the same browser.
 - The creator never sees who reserved what, so the surprise is kept.
@@ -47,7 +48,8 @@ Creators sign in at `/login` with Google, Microsoft, GitHub, or email and passwo
 ## Finding people, stars and prices
 - **Find a person** (`/search`): people opt in on their account page, and only their name is searchable (never email). Visitors see a person's *public* lists, open one and reserve a gift without an account.
 - **Star (⭐)**: mark a wish you want extra much. Starred wishes are shown first and badged.
-- **Prices from the link**: "Hent oplysninger fra link" reads title, image and price from the product page (structured data), and an optional toggle keeps the price updated. Automatic prices are shown as approximate with the shop's name. The server fetcher blocks private and internal addresses (SSRF protection).
+- **Prices from the link**: "Hent oplysninger fra link" reads title, image and price from the product page (structured data; if there is none and `GEMINI_API_KEY` is set, Gemini reads it from the page text without web search), and an optional toggle keeps the price updated. A price typed by the owner always wins; automatic prices are labelled as coming from the link or read by AI, and shown as approximate with the shop's name. The server fetcher blocks private and internal addresses (SSRF protection).
+- **Shop check** (traffic light on wishes with a link): when a wish is saved with a link, the server assesses the shop (`app/src/lib/server/trust/`) from facts it collects itself: known-retailer list, domain age from the public RDAP service (only the domain name is sent), https, and signals on the product page (contact details, terms, returns, privacy policy, CVR number, trust marks, extreme discounts, cheap TLDs). It works without AI; with `GEMINI_API_KEY` Gemini (no Google Search, so the text may be stored) words the findings in Danish and English. It is automatic and non-binding, and results are cached per shop for 24 hours.
 - **Cheapest price with AI** (optional): set `GEMINI_API_KEY` to enable a button that asks Gemini with Google Search for the lowest Danish prices. It is interactive only: results are shown to the person who asked, with Google's search suggestions, and are never stored, because Google's grounding terms forbid caching them. Users must confirm they are 18+, and a paid API key is required in the EEA. Pricerunner has no public API, and scraping it would break their terms, so it is not used.
 
 ## Support page and funding bar

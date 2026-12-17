@@ -97,6 +97,10 @@ export default async function PrivacyPage() {
       <Section title={t("privacy.links.title")}>
         <ul className="list-disc space-y-1 pl-5">
           <li>{t("privacy.links.fetch")}</li>
+          <li>{t("privacy.links.pagePrice")}</li>
+          <li>{t("privacy.links.site")}</li>
+          <li>{t("privacy.links.siteAi")}</li>
+          <li>{t("privacy.links.siteResult")}</li>
           <li>{t("privacy.links.ai")}</li>
         </ul>
       </Section>

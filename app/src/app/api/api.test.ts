@@ -1,4 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Saving a wish with a link starts a shop check; tests must never reach the network.
+vi.mock("@/lib/server/trust", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/server/trust")>()),
+  siteCheckForUrl: vi.fn().mockResolvedValue(null),
+}));
 import { MemoryRepository } from "@/lib/repository/memory";
 import { setRepository } from "@/lib/repository";
 import * as listsRoute from "@/app/api/lists/route";

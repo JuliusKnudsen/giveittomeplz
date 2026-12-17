@@ -8,6 +8,7 @@ import { PriceLabel } from "@/components/price-label";
 import { apiErrorMessage } from "@/components/price-tools";
 import { RequireAuth } from "@/components/require-auth";
 import { ShareBox } from "@/components/share-box";
+import { SiteBadge } from "@/components/site-badge";
 import { StarBadge } from "@/components/star-badge";
 import { WishForm, type WishFormValues } from "@/components/wish-form";
 import { WishImage } from "@/components/wish-image";
@@ -177,13 +178,17 @@ function Editor({ listId }: { listId: string }) {
                     </div>
                     <div className="text-sm text-stone-500">
                       <PriceLabel price={wish.price} priceInfo={wish.priceInfo} />
-                      {wish.price !== null && wish.note && " · "}
                       {wish.note}
                     </div>
-                    {wish.url && (
-                      <a href={wish.url} target="_blank" rel="noreferrer noopener" className="text-sm text-rose-700 hover:underline">
-                        {t("lists.editor.openLink")}
-                      </a>
+                    {(wish.url || wish.siteCheck) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {wish.url && (
+                          <a href={wish.url} target="_blank" rel="noreferrer noopener" className="text-sm text-rose-700 hover:underline">
+                            {t("lists.editor.openLink")}
+                          </a>
+                        )}
+                        {wish.siteCheck && <SiteBadge check={wish.siteCheck} />}
+                      </div>
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col gap-2 sm:flex-row">

@@ -5,6 +5,7 @@ import { requireOwnedList } from "@/lib/server/guards";
 import { json, notFound, parseBody } from "@/lib/server/http";
 import { linkPriceUpdate } from "@/lib/server/lookup/link";
 import { hit } from "@/lib/server/rate-limit";
+import { siteCheckForUrl } from "@/lib/server/trust";
 
 type Context = { params: Promise<{ id: string; wishId: string }> };
 
@@ -20,16 +21,22 @@ export async function PATCH(request: Request, { params }: Context) {
   const repository = getRepository();
   let patch: WishUpdate = body.data;
 
-  // Refresh the price from the link when the owner turns automatic prices on or changes the link.
+  // Refresh the price from the link when the owner turns automatic prices on or changes the link,
+  // and re-check the shop whenever the link changes.
   const existing = await repository.getWish(id, wishId);
   if (!existing) return notFound(request);
   const autoPrice = patch.autoPrice ?? existing.autoPrice;
   const url = patch.url !== undefined ? patch.url : existing.url;
   const turnedOn = patch.autoPrice === true && !existing.autoPrice;
   const linkChanged = patch.url !== undefined && patch.url !== existing.url;
-  if (autoPrice && url && (turnedOn || linkChanged) && hit(`lookup-link:${owned.user.uid}`, 20, 60_000).ok) {
-    const found = await linkPriceUpdate(url);
-    if (found) patch = { ...patch, ...found };
+  const wantsPrice = autoPrice && url && (turnedOn || linkChanged) && hit(`lookup-link:${owned.user.uid}`, 20, 60_000).ok;
+  const wantsCheck = linkChanged && url && hit(`lookup-site:${owned.user.uid}`, 20, 60_000).ok;
+  if (linkChanged || wantsPrice) {
+    const [found, siteCheck] = await Promise.all([
+      wantsPrice && url ? linkPriceUpdate(url) : null,
+      wantsCheck && url ? siteCheckForUrl(url) : null,
+    ]);
+    patch = { ...patch, ...found, ...(linkChanged ? { siteCheck } : {}) };
   }
 
   const wish = await repository.updateWish(id, wishId, patch);

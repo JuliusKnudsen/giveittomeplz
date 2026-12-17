@@ -5,6 +5,7 @@ import { requireOwnedList } from "@/lib/server/guards";
 import { json, notFound, parseBody } from "@/lib/server/http";
 import { linkPriceUpdate } from "@/lib/server/lookup/link";
 import { hit } from "@/lib/server/rate-limit";
+import { siteCheckForUrl } from "@/lib/server/trust";
 
 const MAX_WISHES_PER_LIST = 200;
 
@@ -22,9 +23,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   let input: WishCreate = body.data;
-  if (input.autoPrice && input.url && hit(`lookup-link:${owned.user.uid}`, 20, 60_000).ok) {
-    const found = await linkPriceUpdate(input.url);
-    if (found) input = { ...input, ...found };
+  if (input.url) {
+    const url = input.url;
+    const wantsPrice = input.autoPrice && hit(`lookup-link:${owned.user.uid}`, 20, 60_000).ok;
+    const wantsCheck = hit(`lookup-site:${owned.user.uid}`, 20, 60_000).ok;
+    // Both lookups read the same page, so they run side by side and the page is fetched once thanks to caching.
+    const [found, siteCheck] = await Promise.all([
+      wantsPrice ? linkPriceUpdate(url) : null,
+      wantsCheck ? siteCheckForUrl(url) : null,
+    ]);
+    input = { ...input, ...found, siteCheck };
   }
 
   const wish = await repository.addWish(id, input);

@@ -75,15 +75,40 @@ export type WishPatch = z.infer<typeof wishPatchSchema>;
 
 /** Where a wish's price came from. Automatic prices are estimates and are labelled as such. */
 export interface PriceInfo {
-  source: "manual" | "link" | "search";
+  /** "manual" = typed by the owner, "link" = read from the product page, "ai" = read from the page by AI, "search" = legacy. */
+  source: "manual" | "link" | "ai" | "search";
   store: string | null;
   sourceUrl: string | null;
   checkedAt: string;
 }
 
+/** Traffic-light result of the automatic shop check. */
+export type SiteLevel = "good" | "caution" | "bad";
+
+/** One finding behind a shop check. `key` selects a translated sentence (`trust.fact.<key>`), `params` fill it in. */
+export interface SiteFact {
+  key: string;
+  tone: "good" | "bad" | "neutral";
+  params?: Record<string, string | number>;
+}
+
+/**
+ * An automatic, best-effort assessment of the shop a wish links to. It is built from facts we collected ourselves
+ * (domain age, contact details, ...), never from Google-grounded Gemini output, so it may be stored and shown to visitors.
+ */
+export interface SiteCheck {
+  level: SiteLevel;
+  /** Host that was checked, e.g. "elgiganten.dk". */
+  host: string;
+  checkedAt: string;
+  facts: SiteFact[];
+  /** Short AI-written assessment in both UI languages, or null when AI is off or failed. */
+  summary: { da: string; en: string } | null;
+}
+
 /** Server-side extras that clients cannot set directly. */
-export type WishCreate = WishInput & { priceInfo?: PriceInfo | null };
-export type WishUpdate = WishPatch & { priceInfo?: PriceInfo | null };
+export type WishCreate = WishInput & { priceInfo?: PriceInfo | null; siteCheck?: SiteCheck | null };
+export type WishUpdate = WishPatch & { priceInfo?: PriceInfo | null; siteCheck?: SiteCheck | null };
 
 export const profileInputSchema = z.object({
   displayName: z.string().trim().min(2).max(50),
@@ -162,6 +187,7 @@ export interface Wish {
   priority: Priority;
   autoPrice: boolean;
   priceInfo: PriceInfo | null;
+  siteCheck: SiteCheck | null;
   position: number;
   createdAt: string;
   updatedAt: string;

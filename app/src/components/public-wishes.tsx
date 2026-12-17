@@ -7,6 +7,7 @@ import { WishImage } from "@/components/wish-image";
 import { useAuth } from "@/components/auth-provider";
 import { StarBadge } from "@/components/star-badge";
 import { PriceLabel } from "@/components/price-label";
+import { SiteBadge } from "@/components/site-badge";
 import { api, ApiError } from "@/lib/api-client";
 import type { PublicWish } from "@/lib/domain";
 import { useT } from "@/lib/i18n/client";
@@ -77,13 +78,17 @@ function WishCard({
           </div>
           <div className="text-sm text-stone-500">
             <PriceLabel price={wish.price} priceInfo={wish.priceInfo} />
-            {wish.price !== null && wish.note && " · "}
             {wish.note}
           </div>
-          {wish.url && (
-            <a href={wish.url} target="_blank" rel="noreferrer noopener nofollow" className="text-sm text-rose-700 hover:underline">
-              {t("visitor.wish.viewProduct")}
-            </a>
+          {(wish.url || wish.siteCheck) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {wish.url && (
+                <a href={wish.url} target="_blank" rel="noreferrer noopener nofollow" className="text-sm text-rose-700 hover:underline">
+                  {t("visitor.wish.viewProduct")}
+                </a>
+              )}
+              {wish.siteCheck && <SiteBadge check={wish.siteCheck} />}
+            </div>
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">

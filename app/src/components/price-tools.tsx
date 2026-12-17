@@ -31,56 +31,13 @@ export function apiErrorMessage(t: Translator["t"], error: unknown, fallback: Me
   return t(fallback);
 }
 
-interface LinkInfo {
+export interface LinkInfo {
   title: string | null;
   imageUrl: string | null;
   price: number | null;
+  priceSource: "link" | "ai" | null;
   currency: string | null;
   store: string;
-}
-
-/** Fills title, image and price from the product page. */
-export function LinkLookupButton({
-  url,
-  onFound,
-}: {
-  url: string;
-  onFound: (info: LinkInfo) => void;
-}) {
-  const { t, locale } = useT();
-  const { getToken } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-
-  async function run() {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const { info } = await api<{ info: LinkInfo }>("/api/lookup/link", { method: "POST", body: { url }, token: await getToken() });
-      onFound(info);
-      if (info.price !== null) setMessage({ kind: "ok", text: t("lists.lookup.found", { price: formatPrice(info.price, locale), store: info.store }) });
-      else if (info.currency) setMessage({ kind: "ok", text: t("lists.lookup.otherCurrency", { currency: info.currency }) });
-      else setMessage({ kind: "ok", text: t("lists.lookup.noPrice") });
-    } catch (e) {
-      setMessage({ kind: "error", text: apiErrorMessage(t, e, "lists.lookup.failed") });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="space-y-1">
-      <button type="button" className="btn-secondary" disabled={busy || !url.trim()} onClick={() => void run()}>
-        {busy ? t("lists.lookup.fetching") : t("lists.lookup.fetch")}
-      </button>
-
-      {message && (
-        <p role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-red-700" : "text-stone-600"}`}>
-          {message.text}
-        </p>
-      )}
-    </div>
-  );
 }
 
 interface Offer {

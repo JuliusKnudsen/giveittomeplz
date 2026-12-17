@@ -19,8 +19,8 @@ export async function POST(request: Request) {
   if ("response" in body) return body.response;
 
   try {
-    const { title, imageUrl, price, currency, store } = await lookupLink(body.data.url);
-    return json({ info: { title, imageUrl, price, currency, store } });
+    const { title, imageUrl, price, priceSource, currency, store } = await lookupLink(body.data.url);
+    return json({ info: { title, imageUrl, price, priceSource, currency, store } });
   } catch (error) {
     const { t } = translatorFor(request);
     if (error instanceof UnsafeUrlError) return problem(400, "unsafe_url", t("api.unsafeUrl"));

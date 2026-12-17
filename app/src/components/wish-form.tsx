@@ -1,9 +1,26 @@
 "use client";
 
-import { useState } from "react";
-import type { OwnerWish } from "@/lib/domain";
+import { useEffect, useRef, useState } from "react";
+import type { OwnerWish, SiteCheck } from "@/lib/domain";
+import { api, ApiError } from "@/lib/api-client";
+import { formatPrice } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
-import { CheapestPanel, LinkLookupButton } from "./price-tools";
+import {
+  formPriceSource,
+  initialPriceMode,
+  LOOKUP_DEBOUNCE_MS,
+  lookupTarget,
+  mayApplyLookupPrice,
+  modeAfterPriceInput,
+  savedPriceSource,
+  shouldStartLookup,
+  type PriceMode,
+  type PriceSource,
+} from "@/lib/price-mode";
+import { useAuth } from "./auth-provider";
+import { PriceSourceNote } from "./price-label";
+import { apiErrorMessage, CheapestPanel, type LinkInfo } from "./price-tools";
+import { SiteBadge } from "./site-badge";
 
 export interface WishFormValues {
   title: string;
@@ -13,6 +30,14 @@ export interface WishFormValues {
   note: string;
   priority: "normal" | "high";
   autoPrice: boolean;
+}
+
+type LinkStatus = { state: "idle" | "loading" } | { state: "done"; message: string | null } | { state: "error"; message: string };
+type CheckStatus = { state: "idle" | "loading" | "failed" } | { state: "done"; check: SiteCheck };
+
+function initialAutoSource(initial?: OwnerWish): PriceSource | null {
+  const source = initial?.autoPrice ? savedPriceSource(initial.price, initial.priceInfo) : null;
+  return source && source.kind !== "manual" ? source : null;
 }
 
 export function WishForm({
@@ -26,19 +51,126 @@ export function WishForm({
   onSubmit: (values: WishFormValues) => Promise<void>;
   onCancel?: () => void;
 }) {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const { getToken } = useAuth();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [url, setUrl] = useState(initial?.url ?? "");
   const [imageUrl, setImageUrl] = useState(initial?.imageUrl ?? "");
   const [price, setPrice] = useState(initial?.price?.toString() ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [extraWanted, setExtraWanted] = useState(initial?.priority === "high");
-  const [autoPrice, setAutoPrice] = useState(initial?.autoPrice ?? false);
+  const [mode, setMode] = useState<PriceMode>(initialPriceMode(initial));
+  const [autoSource, setAutoSource] = useState<PriceSource | null>(initialAutoSource(initial));
+  const [linkStatus, setLinkStatus] = useState<LinkStatus>({ state: "idle" });
+  const [checkStatus, setCheckStatus] = useState<CheckStatus>(
+    initial?.siteCheck ? { state: "done", check: initial.siteCheck } : { state: "idle" },
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Refs let slow responses see the current mode and link instead of the ones they were started with.
+  const modeRef = useRef(mode);
+  const initialTarget = lookupTarget(initial?.url ?? "");
+  const currentTarget = useRef<string | null>(initialTarget);
+  const lookedUp = useRef<string | null>(initialTarget);
+  const checked = useRef<string | null>(initial?.siteCheck ? initialTarget : null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function changeMode(next: PriceMode) {
+    modeRef.current = next;
+    setMode(next);
+  }
+
+  /** Reads title, image and price from the link. The price only lands in the field if the owner has not vetoed it. */
+  async function lookupLink(target: string, takeOver = false) {
+    lookedUp.current = target;
+    setLinkStatus({ state: "loading" });
+    try {
+      const { info } = await api<{ info: LinkInfo }>("/api/lookup/link", { method: "POST", body: { url: target }, token: await getToken() });
+      if (currentTarget.current !== target) return;
+      if (info.title) setTitle((current) => (current.trim() ? current : (info.title ?? current)));
+      if (info.imageUrl) setImageUrl((current) => (current.trim() ? current : (info.imageUrl ?? current)));
+
+      let message: string | null = null;
+      if (info.price !== null && (takeOver || mayApplyLookupPrice(modeRef.current, info.price))) {
+        changeMode("auto");
+        setPrice(String(info.price));
+        setAutoSource({ kind: info.priceSource ?? "link", store: info.store });
+      } else if (info.price !== null) {
+        message = t("lists.lookup.keptOwn", { price: formatPrice(info.price, locale), store: info.store });
+      } else {
+        // An automatic price belongs to the previous link, so it must not linger when the new page has none.
+        if (modeRef.current === "auto") {
+          setPrice("");
+          setAutoSource(null);
+        }
+        message = info.currency
+          ? t("lists.lookup.otherCurrency", { currency: info.currency })
+          : t(takeOver ? "lists.lookup.noPriceManual" : "lists.lookup.noPrice");
+      }
+      setLinkStatus({ state: "done", message });
+    } catch (e) {
+      if (currentTarget.current !== target) return;
+      lookedUp.current = null;
+      setLinkStatus({ state: "error", message: apiErrorMessage(t, e, "lists.lookup.failed") });
+    }
+  }
+
+  async function checkSite(target: string) {
+    checked.current = target;
+    setCheckStatus({ state: "loading" });
+    try {
+      const { check } = await api<{ check: SiteCheck }>("/api/lookup/site-check", { method: "POST", body: { url: target }, token: await getToken() });
+      if (currentTarget.current === target) setCheckStatus({ state: "done", check });
+    } catch (e) {
+      if (currentTarget.current !== target) return;
+      // An unusable link is already reported by the price lookup.
+      setCheckStatus(e instanceof ApiError && e.code === "unsafe_url" ? { state: "idle" } : { state: "failed" });
+    }
+  }
+
+  function startLookups(value: string) {
+    const target = lookupTarget(value);
+    if (shouldStartLookup(target, lookedUp.current)) void lookupLink(target);
+    if (shouldStartLookup(target, checked.current)) void checkSite(target);
+  }
+
+  function changeUrl(value: string) {
+    setUrl(value);
+    clearTimeout(timer.current);
+    const target = lookupTarget(value);
+    currentTarget.current = target;
+    if (target === null) {
+      lookedUp.current = null;
+      checked.current = null;
+      setLinkStatus({ state: "idle" });
+      setCheckStatus({ state: "idle" });
+      return;
+    }
+    timer.current = setTimeout(() => startLookups(value), LOOKUP_DEBOUNCE_MS);
+  }
+
+  function blurUrl() {
+    clearTimeout(timer.current);
+    startLookups(url);
+  }
+
+  function changePrice(value: string) {
+    setPrice(value);
+    changeMode(modeAfterPriceInput(value));
+    if (value.trim() === "") setAutoSource(null);
+  }
+
+  function useAutomaticPrice() {
+    const target = lookupTarget(url);
+    if (target) void lookupLink(target, true);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    clearTimeout(timer.current);
     setBusy(true);
     setError(null);
     try {
@@ -49,7 +181,7 @@ export function WishForm({
         price: price === "" ? null : Number(price),
         note,
         priority: extraWanted ? "high" : "normal",
-        autoPrice: autoPrice && url.trim() !== "",
+        autoPrice: mode === "auto" && url.trim() !== "",
       });
       if (!initial) {
         setTitle("");
@@ -58,7 +190,13 @@ export function WishForm({
         setPrice("");
         setNote("");
         setExtraWanted(false);
-        setAutoPrice(false);
+        changeMode("auto");
+        setAutoSource(null);
+        setLinkStatus({ state: "idle" });
+        setCheckStatus({ state: "idle" });
+        currentTarget.current = null;
+        lookedUp.current = null;
+        checked.current = null;
       }
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : t("lists.wish.saveError"));
@@ -66,6 +204,9 @@ export function WishForm({
       setBusy(false);
     }
   }
+
+  const priceSource = formPriceSource(price, mode, autoSource);
+  const hasLink = url.trim() !== "";
 
   return (
     <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -79,7 +220,39 @@ export function WishForm({
         <label className="label" htmlFor="wish-url">
           {t("lists.wish.url")}
         </label>
-        <input id="wish-url" type="url" className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+        <input
+          id="wish-url"
+          type="url"
+          className="input"
+          value={url}
+          onChange={(e) => changeUrl(e.target.value)}
+          onBlur={blurUrl}
+          placeholder="https://…"
+        />
+        <div className="mt-1 space-y-1 text-xs">
+          {linkStatus.state === "loading" && (
+            <p role="status" className="text-stone-500">
+              {t("lists.lookup.fetching")}
+            </p>
+          )}
+          {linkStatus.state === "done" && linkStatus.message && (
+            <p role="status" className="text-stone-600">
+              {linkStatus.message}
+            </p>
+          )}
+          {linkStatus.state === "error" && (
+            <p role="alert" className="text-red-700">
+              {linkStatus.message}
+            </p>
+          )}
+          {checkStatus.state === "loading" && (
+            <p role="status" className="text-stone-500">
+              {t("trust.checking")}
+            </p>
+          )}
+          {checkStatus.state === "failed" && <p className="text-stone-500">{t("trust.unavailable")}</p>}
+          {checkStatus.state === "done" && hasLink && <SiteBadge check={checkStatus.check} />}
+        </div>
       </div>
       <div>
         <label className="label" htmlFor="wish-image">
@@ -91,7 +264,20 @@ export function WishForm({
         <label className="label" htmlFor="wish-price">
           {t("lists.wish.price")}
         </label>
-        <input id="wish-price" type="number" min={0} step="any" className="input" value={price} onChange={(e) => setPrice(e.target.value)} />
+        <input id="wish-price" type="number" min={0} step="any" className="input" value={price} onChange={(e) => changePrice(e.target.value)} />
+        <div className="mt-1 text-xs">
+          <PriceSourceNote source={priceSource} />
+          {mode === "manual" && lookupTarget(url) && (
+            <button
+              type="button"
+              className="mt-1 text-rose-700 underline hover:text-rose-800 disabled:opacity-60"
+              disabled={linkStatus.state === "loading"}
+              onClick={useAutomaticPrice}
+            >
+              {t("lists.wish.useAutoPrice")}
+            </button>
+          )}
+        </div>
       </div>
       <div>
         <label className="label" htmlFor="wish-note">
@@ -100,34 +286,13 @@ export function WishForm({
         <input id="wish-note" className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("lists.wish.notePlaceholder")} />
       </div>
       <div className="space-y-3 sm:col-span-2">
-        <LinkLookupButton
-          url={url}
-          onFound={(info) => {
-            if (info.title && !title.trim()) setTitle(info.title);
-            if (info.imageUrl && !imageUrl.trim()) setImageUrl(info.imageUrl);
-            if (info.price !== null) setPrice(String(info.price));
-          }}
-        />
-        <label className="flex cursor-pointer items-start gap-2 text-sm text-stone-700">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-4 w-4 accent-rose-600"
-            checked={autoPrice && url.trim() !== ""}
-            disabled={url.trim() === ""}
-            onChange={(e) => setAutoPrice(e.target.checked)}
-          />
-          <span>
-            {t("lists.wish.autoPrice")}
-            <span className="block text-xs text-stone-500">{t("lists.wish.autoPriceHint")}</span>
-          </span>
-        </label>
         <CheapestPanel
           title={title}
           url={url}
           onUsePrice={(value) => {
             setPrice(String(value));
-            // A price you chose yourself should not be overwritten by the next automatic update.
-            setAutoPrice(false);
+            // A price you chose yourself should not be overwritten by an automatic lookup.
+            changeMode("manual");
           }}
         />
       </div>

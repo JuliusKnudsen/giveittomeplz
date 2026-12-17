@@ -1,4 +1,5 @@
 import { HeroActions } from "@/components/hero-actions";
+import { ParticleField } from "@/components/particle-field";
 import { getT } from "@/lib/i18n/server";
 
 export default async function Home() {
@@ -11,15 +12,18 @@ export default async function Home() {
 
   return (
     <div className="space-y-16 py-8">
-      <section className="mx-auto max-w-2xl text-center">
-        <h1 className="text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl">
+      <div className="relative">
+        <ParticleField className="absolute inset-x-0 -top-10 -bottom-10 -z-10 h-[calc(100%+5rem)] w-full [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_80%)]" />
+        <section className="mx-auto max-w-2xl text-center">
+          <h1 className="text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl">
           {t("home.headline")}
         </h1>
         <p className="mt-4 text-lg text-stone-600">{t("home.intro")}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <HeroActions />
         </div>
-      </section>
+        </section>
+      </div>
 
       <section className="grid gap-4 sm:grid-cols-3">
         {features.map((feature) => (

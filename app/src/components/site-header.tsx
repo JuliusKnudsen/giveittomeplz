@@ -15,7 +15,7 @@ export function SiteHeader() {
         <Link href="/" className="text-lg font-semibold tracking-tight whitespace-nowrap text-stone-900">
           🎁 GiveItToMePlz
         </Link>
-        <nav className="flex items-center gap-1 sm:gap-2">
+        <nav className="flex flex-wrap items-center gap-1 sm:gap-2">
           <Link href="/search" className="btn-ghost px-3 whitespace-nowrap">
             {t("common.header.search")}
           </Link>
