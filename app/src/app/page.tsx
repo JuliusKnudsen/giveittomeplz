@@ -4,7 +4,7 @@ const features = [
   {
     icon: "🙋",
     title: "Kun du skal have en bruger",
-    text: "Dine gæster åbner linket og er med med det samme. Ingen oprettelse, ingen app, ingen nyhedsbreve.",
+    text: "Kun ejeren af listen behøver en bruger. Alle andre kan åbne linket og reservere anonymt.",
   },
   {
     icon: "🎭",
