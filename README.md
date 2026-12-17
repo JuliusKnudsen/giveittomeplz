@@ -8,6 +8,8 @@ An open-source, ad-free wishlist app. Only list creators need an account; visito
 - Visitors open the link **without an account** and reserve a wish, with a name or anonymously. A wish can only be reserved once (atomic transaction), and the reserver can undo it from the same browser.
 - The creator never sees who reserved what, so the surprise is kept.
 - No ads, no promoted products, and your data is never sold or passed on. Optional Google Analytics statistics run only after a visitor accepts the cookie banner.
+- Signed-in users can save other people's lists ("Gemte lister" on the dashboard).
+- The site is available in Danish and English. A flag switch in the header sets a `locale` cookie; without it the browser language decides (Danish by default). Texts live in `app/src/lib/i18n/messages/<area>.ts`: Danish is the source, English must have the same keys (checked by the compiler). Use `useT()` in client components and `getT()` on the server.
 
 ## Stack
 Next.js (App Router, React, TypeScript, Tailwind) on Node.js in `app/`. Data in Google Cloud Firestore behind a thin repository layer (`app/src/lib/repository`); an in-memory implementation is used for local development and tests.

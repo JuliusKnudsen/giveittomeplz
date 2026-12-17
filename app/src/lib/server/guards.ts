@@ -14,10 +14,10 @@ export async function requireOwnedList(
   listId: string,
 ): Promise<{ user: AuthUser; list: WishList } | { response: Response }> {
   const user = await authenticate(request);
-  if (!user) return { response: unauthorized() };
-  if (!isValidId(listId)) return { response: notFound() };
+  if (!user) return { response: unauthorized(request) };
+  if (!isValidId(listId)) return { response: notFound(request) };
 
   const list = await getRepository().getList(listId);
-  if (!list || list.ownerId !== user.uid) return { response: notFound() };
+  if (!list || list.ownerId !== user.uid) return { response: notFound(request) };
   return { user, list };
 }

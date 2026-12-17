@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { PriceLabel } from "@/components/price-label";
+import { apiErrorMessage } from "@/components/price-tools";
 import { RequireAuth } from "@/components/require-auth";
 import { ShareBox } from "@/components/share-box";
 import { StarBadge } from "@/components/star-badge";
@@ -12,8 +13,10 @@ import { WishForm, type WishFormValues } from "@/components/wish-form";
 import { WishImage } from "@/components/wish-image";
 import { api, ApiError } from "@/lib/api-client";
 import type { OwnerWish, Visibility, WishList } from "@/lib/domain";
+import { useT } from "@/lib/i18n/client";
 
 function Editor({ listId }: { listId: string }) {
+  const { t, rich } = useT();
   const { getToken, user } = useAuth();
   const router = useRouter();
   const [list, setList] = useState<WishList | null>(null);
@@ -45,19 +48,19 @@ function Editor({ listId }: { listId: string }) {
       } catch (e) {
         if (cancelled) return;
         if (e instanceof ApiError && e.status === 404) setStatus("missing");
-        else setError("Kunne ikke hente listen.");
+        else setError(t("lists.editor.loadError"));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [user, getToken, listId]);
+  }, [user, getToken, listId, t]);
 
   async function call<T>(path: string, method: string, body?: unknown): Promise<T> {
     try {
       return await api<T>(path, { method, body, token: await getToken() });
     } catch (e) {
-      throw new Error(e instanceof ApiError ? e.message : "Noget gik galt");
+      throw new Error(apiErrorMessage(t, e));
     }
   }
 
@@ -95,14 +98,14 @@ function Editor({ listId }: { listId: string }) {
     try {
       const result = await call<{ wish: OwnerWish; found: boolean }>(`/api/lists/${listId}/wishes/${wish.id}/price`, "POST");
       setWishes((current) => current.map((w) => (w.id === wish.id ? result.wish : w)));
-      if (!result.found) setError(`Kunne ikke læse en pris fra linket til “${wish.title}”.`);
+      if (!result.found) setError(t("lists.editor.priceReadFailed", { title: wish.title }));
     } catch (e) {
       setError((e as Error).message);
     }
   }
 
   async function deleteWish(wish: OwnerWish) {
-    if (!window.confirm(`Slet “${wish.title}”?`)) return;
+    if (!window.confirm(t("lists.editor.confirmDeleteWish", { title: wish.title }))) return;
     try {
       await call(`/api/lists/${listId}/wishes/${wish.id}`, "DELETE");
       setWishes((current) => current.filter((w) => w.id !== wish.id));
@@ -112,7 +115,7 @@ function Editor({ listId }: { listId: string }) {
   }
 
   async function deleteList() {
-    if (!window.confirm("Slet hele listen og alle ønsker? Det kan ikke fortrydes.")) return;
+    if (!window.confirm(t("lists.editor.confirmDeleteList"))) return;
     try {
       await call(`/api/lists/${listId}`, "DELETE");
       router.push("/dashboard");
@@ -121,13 +124,13 @@ function Editor({ listId }: { listId: string }) {
     }
   }
 
-  if (status === "loading") return <p className="py-12 text-center text-stone-500">Indlæser…</p>;
+  if (status === "loading") return <p className="py-12 text-center text-stone-500">{t("common.loading")}</p>;
   if (status === "missing" || !list) {
     return (
       <div className="card text-center">
-        <p>Vi kunne ikke finde den liste.</p>
+        <p>{t("lists.editor.notFound")}</p>
         <Link href="/dashboard" className="btn-secondary mt-3">
-          Tilbage til mine lister
+          {t("lists.editor.backToLists")}
         </Link>
       </div>
     );
@@ -137,7 +140,7 @@ function Editor({ listId }: { listId: string }) {
     <div className="space-y-8">
       <div>
         <Link href="/dashboard" className="text-sm text-stone-500 hover:text-stone-800">
-          ← Mine lister
+          {t("lists.editor.back")}
         </Link>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">{list.title}</h1>
       </div>
@@ -149,20 +152,18 @@ function Editor({ listId }: { listId: string }) {
       )}
 
       {list.visibility !== "private" && <ShareBox listId={list.id} />}
-      <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">
-        🎁 Du kan ikke se, hvem der har reserveret hvad – så overraskelsen bevares. Undgå at åbne din egen delte liste.
-      </p>
+      <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">{t("lists.editor.surpriseNote")}</p>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Ønsker ({wishes.length})</h2>
-        {wishes.length === 0 && <p className="text-stone-500">Ingen ønsker endnu – tilføj det første nedenfor.</p>}
+        <h2 className="text-xl font-semibold">{t("lists.editor.wishes", { count: wishes.length })}</h2>
+        {wishes.length === 0 && <p className="text-stone-500">{t("lists.editor.noWishes")}</p>}
         <ul className="space-y-3">
           {wishes.map((wish) => (
             <li key={wish.id} className="card">
               {editingId === wish.id ? (
                 <WishForm
                   initial={wish}
-                  submitLabel="Gem"
+                  submitLabel={t("lists.editor.save")}
                   onSubmit={(values) => updateWish(wish.id, values)}
                   onCancel={() => setEditingId(null)}
                 />
@@ -181,21 +182,21 @@ function Editor({ listId }: { listId: string }) {
                     </div>
                     {wish.url && (
                       <a href={wish.url} target="_blank" rel="noreferrer noopener" className="text-sm text-rose-700 hover:underline">
-                        Åbn link
+                        {t("lists.editor.openLink")}
                       </a>
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
                     {wish.autoPrice && wish.url && (
                       <button type="button" className="btn-secondary" onClick={() => void refreshPrice(wish)}>
-                        Opdatér pris
+                        {t("lists.editor.updatePrice")}
                       </button>
                     )}
                     <button type="button" className="btn-secondary" onClick={() => setEditingId(wish.id)}>
-                      Redigér
+                      {t("lists.editor.edit")}
                     </button>
                     <button type="button" className="btn-danger" onClick={() => void deleteWish(wish)}>
-                      Slet
+                      {t("lists.editor.delete")}
                     </button>
                   </div>
                 </div>
@@ -205,23 +206,23 @@ function Editor({ listId }: { listId: string }) {
         </ul>
 
         <div className="card">
-          <h3 className="mb-3 font-semibold">Tilføj ønske</h3>
-          <WishForm submitLabel="Tilføj ønske" onSubmit={addWish} />
+          <h3 className="mb-3 font-semibold">{t("lists.editor.addWish")}</h3>
+          <WishForm submitLabel={t("lists.editor.addWish")} onSubmit={addWish} />
         </div>
       </section>
 
       <section className="card">
-        <h2 className="mb-3 text-xl font-semibold">Indstillinger</h2>
+        <h2 className="mb-3 text-xl font-semibold">{t("lists.editor.settings")}</h2>
         <form onSubmit={saveList} className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="label" htmlFor="list-title">
-              Titel
+              {t("lists.editor.titleLabel")}
             </label>
             <input id="list-title" className="input" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="sm:col-span-2">
             <label className="label" htmlFor="list-description">
-              Beskrivelse
+              {t("lists.editor.descriptionLabel")}
             </label>
             <textarea
               id="list-description"
@@ -234,13 +235,13 @@ function Editor({ listId }: { listId: string }) {
           </div>
           <div>
             <label className="label" htmlFor="list-date">
-              Dato
+              {t("lists.editor.dateLabel")}
             </label>
             <input id="list-date" type="date" className="input" value={occasionDate} onChange={(e) => setOccasionDate(e.target.value)} />
           </div>
           <div>
             <label className="label" htmlFor="list-visibility">
-              Hvem kan se listen?
+              {t("lists.editor.visibilityLabel")}
             </label>
             <select
               id="list-visibility"
@@ -248,23 +249,29 @@ function Editor({ listId }: { listId: string }) {
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as Visibility)}
             >
-              <option value="unlisted">Alle med linket</option>
-              <option value="public">Offentlig: vises på min profil</option>
-              <option value="private">Kun mig (privat)</option>
+              <option value="unlisted">{t("lists.editor.visibility.unlisted")}</option>
+              <option value="public">{t("lists.editor.visibility.public")}</option>
+              <option value="private">{t("lists.editor.visibility.private")}</option>
             </select>
             {visibility === "public" && (
               <p className="mt-1 text-xs text-stone-500">
-                Listen vises på din profil, hvis du har slået søgning til under <a className="underline" href="/account">Konto</a>.
+                {rich("lists.editor.publicHint", {
+                  account: (
+                    <a className="underline" href="/account">
+                      {t("lists.editor.accountLink")}
+                    </a>
+                  ),
+                })}
               </p>
             )}
           </div>
           <div className="flex items-center gap-3 sm:col-span-2">
             <button type="submit" className="btn-primary">
-              Gem indstillinger
+              {t("lists.editor.saveSettings")}
             </button>
-            {saved && <span className="text-sm text-green-700">Gemt ✓</span>}
+            {saved && <span className="text-sm text-green-700">{t("lists.editor.saved")}</span>}
             <button type="button" className="btn-danger ml-auto" onClick={() => void deleteList()}>
-              Slet liste
+              {t("lists.editor.deleteList")}
             </button>
           </div>
         </form>

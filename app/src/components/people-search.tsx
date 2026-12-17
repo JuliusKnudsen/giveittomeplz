@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { MIN_SEARCH_LENGTH } from "@/lib/domain";
+import { useT } from "@/lib/i18n/client";
 
 interface Result {
   id: string;
@@ -17,6 +18,7 @@ type State =
   | { kind: "error"; message: string };
 
 export function PeopleSearch() {
+  const { t, locale } = useT();
   const [query, setQuery] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -39,7 +41,7 @@ export function PeopleSearch() {
       if (id !== latest.current) return;
       setState({
         kind: "error",
-        message: e instanceof ApiError && e.status === 429 ? "Du søger for hurtigt. Vent lidt og prøv igen." : "Kunne ikke søge. Prøv igen.",
+        message: e instanceof ApiError && e.status === 429 ? t("people.search.rateLimited") : t("people.search.failed"),
       });
     }
   }
@@ -68,7 +70,7 @@ export function PeopleSearch() {
         }}
       >
         <label className="label" htmlFor="people-search">
-          Navn
+          {t("people.search.nameLabel")}
         </label>
         <div className="flex gap-2">
           <input
@@ -78,23 +80,20 @@ export function PeopleSearch() {
             autoComplete="off"
             maxLength={50}
             className="input h-11"
-            placeholder="fx Søren Hansen"
+            placeholder={t("people.search.placeholder")}
             value={query}
             onChange={(e) => onChange(e.target.value)}
           />
           <button type="submit" className="btn-primary h-11">
-            Søg
+            {t("people.search.submit")}
           </button>
         </div>
       </form>
 
       {state.kind === "idle" && (
-        <p className="text-sm text-stone-500">
-          Skriv mindst {MIN_SEARCH_LENGTH} bogstaver af fornavn eller efternavn. Du finder kun folk, der selv har valgt at kunne
-          findes.
-        </p>
+        <p className="text-sm text-stone-500">{t("people.search.hint", { min: MIN_SEARCH_LENGTH })}</p>
       )}
-      {state.kind === "loading" && <p className="text-sm text-stone-500">Søger…</p>}
+      {state.kind === "loading" && <p className="text-sm text-stone-500">{t("people.search.loading")}</p>}
       {state.kind === "error" && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
           {state.message}
@@ -103,13 +102,11 @@ export function PeopleSearch() {
       {state.kind === "done" &&
         (state.results.length === 0 ? (
           <div className="card text-sm text-stone-700">
-            <p className="font-medium">Ingen fundet for “{state.query}”.</p>
-            <p className="mt-1 text-stone-500">
-              Personen er måske ikke på siden, eller har ikke slået søgning til. Bed dem sende dig et link til deres liste.
-            </p>
+            <p className="font-medium">{t("people.search.none", { query: state.query })}</p>
+                        <p className="mt-1 text-stone-500">{t("people.search.noneHint")}</p>
           </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2" aria-label="Søgeresultater">
+          <ul className="grid gap-3 sm:grid-cols-2" aria-label={t("people.search.results")}>
             {state.results.map((person) => (
               <li key={person.id}>
                 <Link href={`/u/${person.id}`} className="card flex items-center gap-3 transition hover:border-rose-300 hover:shadow-md">
@@ -117,7 +114,7 @@ export function PeopleSearch() {
                     aria-hidden
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 font-semibold text-rose-700"
                   >
-                    {person.displayName.slice(0, 1).toLocaleUpperCase("da")}
+                    {person.displayName.slice(0, 1).toLocaleUpperCase(locale)}
                   </span>
                   <span className="min-w-0 truncate font-medium text-stone-900">{person.displayName}</span>
                 </Link>

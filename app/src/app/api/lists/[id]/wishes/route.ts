@@ -1,4 +1,5 @@
 import { toOwnerWish, wishInputSchema, type WishCreate } from "@/lib/domain";
+import { translatorFor } from "@/lib/i18n/server";
 import { getRepository } from "@/lib/repository";
 import { requireOwnedList } from "@/lib/server/guards";
 import { json, notFound, parseBody } from "@/lib/server/http";
@@ -17,7 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const repository = getRepository();
   if ((await repository.listWishes(id)).length >= MAX_WISHES_PER_LIST) {
-    return json({ error: { code: "limit_reached", message: "Too many wishes on this list" } }, 422);
+    return json({ error: { code: "limit_reached", message: translatorFor(request).t("api.tooManyWishes") } }, 422);
   }
 
   let input: WishCreate = body.data;
@@ -27,5 +28,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const wish = await repository.addWish(id, input);
-  return wish ? json({ wish: toOwnerWish(wish) }, 201) : notFound();
+  return wish ? json({ wish: toOwnerWish(wish) }, 201) : notFound(request);
 }

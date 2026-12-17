@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { OwnerWish } from "@/lib/domain";
+import { useT } from "@/lib/i18n/client";
 import { CheapestPanel, LinkLookupButton } from "./price-tools";
 
 export interface WishFormValues {
@@ -25,6 +26,7 @@ export function WishForm({
   onSubmit: (values: WishFormValues) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const { t } = useT();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [url, setUrl] = useState(initial?.url ?? "");
   const [imageUrl, setImageUrl] = useState(initial?.imageUrl ?? "");
@@ -59,7 +61,7 @@ export function WishForm({
         setAutoPrice(false);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Kunne ikke gemme ønsket.");
+      setError(e instanceof Error && e.message ? e.message : t("lists.wish.saveError"));
     } finally {
       setBusy(false);
     }
@@ -69,33 +71,33 @@ export function WishForm({
     <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
       <div className="sm:col-span-2">
         <label className="label" htmlFor="wish-title">
-          Hvad ønsker du dig?
+          {t("lists.wish.title")}
         </label>
         <input id="wish-title" className="input" required maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div>
         <label className="label" htmlFor="wish-url">
-          Link til produktet (valgfri)
+          {t("lists.wish.url")}
         </label>
         <input id="wish-url" type="url" className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
       </div>
       <div>
         <label className="label" htmlFor="wish-image">
-          Billede-link (valgfri)
+          {t("lists.wish.image")}
         </label>
         <input id="wish-image" type="url" className="input" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" />
       </div>
       <div>
         <label className="label" htmlFor="wish-price">
-          Pris i kr. (valgfri)
+          {t("lists.wish.price")}
         </label>
         <input id="wish-price" type="number" min={0} step="any" className="input" value={price} onChange={(e) => setPrice(e.target.value)} />
       </div>
       <div>
         <label className="label" htmlFor="wish-note">
-          Note (valgfri)
+          {t("lists.wish.note")}
         </label>
-        <input id="wish-note" className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="fx størrelse M, farve sort" />
+        <input id="wish-note" className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("lists.wish.notePlaceholder")} />
       </div>
       <div className="space-y-3 sm:col-span-2">
         <LinkLookupButton
@@ -115,8 +117,8 @@ export function WishForm({
             onChange={(e) => setAutoPrice(e.target.checked)}
           />
           <span>
-            Hent og opdatér prisen automatisk fra linket
-            <span className="block text-xs text-stone-500">Prisen vises som cirka-pris med butikkens navn. Du kan altid skrive den selv.</span>
+            {t("lists.wish.autoPrice")}
+            <span className="block text-xs text-stone-500">{t("lists.wish.autoPriceHint")}</span>
           </span>
         </label>
         <CheapestPanel
@@ -136,7 +138,7 @@ export function WishForm({
           checked={extraWanted}
           onChange={(e) => setExtraWanted(e.target.checked)}
         />
-        <span>⭐ Jeg ønsker mig den her ekstra meget</span>
+        <span>{t("lists.wish.extra")}</span>
       </label>
       <div className="flex items-center gap-2 sm:col-span-2">
         <button type="submit" className="btn-primary" disabled={busy}>
@@ -144,7 +146,7 @@ export function WishForm({
         </button>
         {onCancel && (
           <button type="button" className="btn-ghost" onClick={onCancel}>
-            Annullér
+            {t("lists.wish.cancel")}
           </button>
         )}
         {error && (

@@ -5,8 +5,10 @@ import { useAuth } from "@/components/auth-provider";
 import { RequireAuth } from "@/components/require-auth";
 import { api, ApiError } from "@/lib/api-client";
 import { formatMoney } from "@/lib/format";
+import { useT } from "@/lib/i18n/client";
 
 function AdminFunding() {
+  const { t, rich, locale } = useT();
   const { user, getToken } = useAuth();
   const [tips, setTips] = useState<Record<string, number> | null>(null);
   const [denied, setDenied] = useState(false);
@@ -25,13 +27,13 @@ function AdminFunding() {
       } catch (e) {
         if (cancelled) return;
         if (e instanceof ApiError && e.status === 403) setDenied(true);
-        else setMessage({ kind: "error", text: "Kunne ikke hente tallene." });
+        else setMessage({ kind: "error", text: t("support.admin.loadFailed") });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [user, getToken]);
+  }, [user, getToken, t]);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -45,9 +47,10 @@ function AdminFunding() {
       });
       setTips(data.tips);
       setAmount("");
-      setMessage({ kind: "ok", text: "Gemt." });
+      setMessage({ kind: "ok", text: t("support.admin.saved") });
     } catch (e) {
-      setMessage({ kind: "error", text: e instanceof ApiError ? "Tjek måned og beløb." : "Kunne ikke gemme." });
+      const invalid = e instanceof ApiError && e.code === "invalid_input";
+      setMessage({ kind: "error", text: invalid ? t("support.admin.invalid") : t("support.admin.saveFailed") });
     } finally {
       setBusy(false);
     }
@@ -56,8 +59,8 @@ function AdminFunding() {
   if (denied) {
     return (
       <div className="card space-y-2 text-sm text-stone-700">
-        <h1 className="text-xl font-semibold">Ingen adgang</h1>
-        <p>Kun ejeren af siden kan redigere støttebeløb. Tilføj dit bruger-id til miljøvariablen <code>ADMIN_UIDS</code> for at få adgang:</p>
+        <h1 className="text-xl font-semibold">{t("support.admin.deniedTitle")}</h1>
+        <p>{rich("support.admin.denied", { env: <code>ADMIN_UIDS</code> })}</p>
         <code className="block rounded-lg bg-stone-100 px-3 py-2 break-all select-all">{user?.uid}</code>
       </div>
     );
@@ -68,27 +71,25 @@ function AdminFunding() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Støtte pr. måned</h1>
-        <p className="mt-2 text-sm text-stone-600">
-          Skriv, hvor meget der er kommet ind i en måned (fx fra din MobilePay Box). Beløbet vises i linjen øverst på siden.
-        </p>
+        <h1 className="text-3xl font-bold tracking-tight">{t("support.admin.title")}</h1>
+        <p className="mt-2 text-sm text-stone-600">{t("support.admin.intro")}</p>
       </div>
 
       <form onSubmit={save} className="card grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div>
           <label className="label" htmlFor="tip-month">
-            Måned
+            {t("support.admin.month")}
           </label>
           <input id="tip-month" type="month" required className="input" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
         <div>
           <label className="label" htmlFor="tip-amount">
-            Modtaget i alt (kr.)
+            {t("support.admin.amount")}
           </label>
           <input id="tip-amount" type="number" required min={0} step="0.01" className="input" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </div>
         <button type="submit" className="btn-primary" disabled={busy}>
-          Gem
+          {t("support.admin.save")}
         </button>
       </form>
 
@@ -99,15 +100,15 @@ function AdminFunding() {
       )}
 
       {tips === null ? (
-        <p className="text-stone-500">Indlæser…</p>
+        <p className="text-stone-500">{t("support.admin.loading")}</p>
       ) : rows.length === 0 ? (
-        <p className="text-stone-500">Ingen måneder registreret endnu.</p>
+        <p className="text-stone-500">{t("support.admin.empty")}</p>
       ) : (
         <ul className="divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white">
           {rows.map(([key, value]) => (
             <li key={key} className="flex items-center justify-between px-4 py-2 text-sm">
               <span>{key}</span>
-              <span className="tabular-nums">{formatMoney(value, "DKK")}</span>
+              <span className="tabular-nums">{formatMoney(value, "DKK", locale)}</span>
             </li>
           ))}
         </ul>

@@ -1,12 +1,14 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 
-export default function ListNotFound() {
+export default async function ListNotFound() {
+  const { t } = await getT();
   return (
     <div className="card mx-auto max-w-md text-center">
-      <h1 className="text-xl font-semibold">Vi kunne ikke finde den liste</h1>
-      <p className="mt-2 text-stone-600">Linket er måske forkert, eller listen er blevet slettet eller gjort privat.</p>
+      <h1 className="text-xl font-semibold">{t("visitor.notFound.title")}</h1>
+      <p className="mt-2 text-stone-600">{t("visitor.notFound.body")}</p>
       <Link href="/" className="btn-secondary mt-4">
-        Til forsiden
+        {t("visitor.notFound.home")}
       </Link>
     </div>
   );

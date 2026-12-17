@@ -5,17 +5,18 @@ import { Suspense, useEffect } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { SignIn } from "@/components/sign-in";
 import { safeNextPath } from "@/lib/redirect";
-
-const HIGHLIGHTS = [
-  { icon: "🙋", text: "Kun du skal have en bruger. Dine gæster er med med det samme." },
-  { icon: "🎭", text: "Gæster kan reservere gaver, gerne anonymt." },
-  { icon: "🚫", text: "Ingen reklamer og ingen betalte placeringer. Dine data bliver aldrig solgt eller givet videre." },
-];
+import { useT } from "@/lib/i18n/client";
 
 function LoginContent() {
   const { user, loading } = useAuth();
+  const { t } = useT();
   const router = useRouter();
   const next = safeNextPath(useSearchParams().get("next"));
+  const highlights = [
+    { icon: "🙋", text: t("auth.login.highlight.user") },
+    { icon: "🎭", text: t("auth.login.highlight.reserve") },
+    { icon: "🚫", text: t("auth.login.highlight.ads") },
+  ];
 
   useEffect(() => {
     if (user) router.replace(next);
@@ -28,11 +29,11 @@ function LoginContent() {
         <div aria-hidden className="absolute -bottom-20 -left-10 h-64 w-64 rounded-full bg-white/10" />
         <div className="relative">
           <div className="text-3xl">🎁</div>
-          <h2 className="mt-4 text-3xl leading-tight font-bold tracking-tight">Den simple ønskeliste.</h2>
-          <p className="mt-2 text-rose-50">Lav en liste, del et link, og lad andre reservere gaver.</p>
+          <h2 className="mt-4 text-3xl leading-tight font-bold tracking-tight">{t("auth.login.tagline")}</h2>
+          <p className="mt-2 text-rose-50">{t("auth.login.subtitle")}</p>
         </div>
         <ul className="relative mt-10 space-y-4">
-          {HIGHLIGHTS.map((item) => (
+          {highlights.map((item) => (
             <li key={item.text} className="flex items-start gap-3 text-sm text-rose-50">
               <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/20 text-base">
                 {item.icon}
@@ -45,7 +46,7 @@ function LoginContent() {
 
       <section className="p-6 sm:p-10">
         {loading || user ? (
-          <p className="py-16 text-center text-stone-500">{user ? "Sender dig videre…" : "Indlæser…"}</p>
+          <p className="py-16 text-center text-stone-500">{user ? t("auth.login.redirecting") : t("common.loading")}</p>
         ) : (
           <SignIn />
         )}
@@ -55,8 +56,10 @@ function LoginContent() {
 }
 
 export default function LoginPage() {
+  const { t } = useT();
+
   return (
-    <Suspense fallback={<p className="py-16 text-center text-stone-500">Indlæser…</p>}>
+    <Suspense fallback={<p className="py-16 text-center text-stone-500">{t("common.loading")}</p>}>
       <LoginContent />
     </Suspense>
   );

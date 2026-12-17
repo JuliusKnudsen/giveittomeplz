@@ -5,10 +5,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { RequireAuth } from "@/components/require-auth";
-import { api, ApiError } from "@/lib/api-client";
+import { SavedLists } from "@/components/saved-lists";
+import { api } from "@/lib/api-client";
 import type { WishList } from "@/lib/domain";
+import { intlLocale } from "@/lib/i18n/config";
+import { useT } from "@/lib/i18n/client";
+import { apiErrorMessage } from "@/components/price-tools";
 
 function Lists() {
+  const { t, locale } = useT();
   const { getToken, user } = useAuth();
   const router = useRouter();
   const [lists, setLists] = useState<WishList[] | null>(null);
@@ -26,13 +31,13 @@ function Lists() {
         const result = await api<{ lists: WishList[] }>("/api/lists", { token });
         if (!cancelled) setLists(result.lists);
       } catch (e) {
-        if (!cancelled) setError(e instanceof ApiError ? e.message : "Kunne ikke hente dine lister.");
+        if (!cancelled) setError(apiErrorMessage(t, e, "lists.dashboard.loadError"));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [user, getToken]);
+  }, [user, getToken, t]);
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
@@ -47,19 +52,19 @@ function Lists() {
       });
       router.push(`/dashboard/${list.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Kunne ikke oprette listen.");
+      setError(apiErrorMessage(t, e, "lists.dashboard.createError"));
       setBusy(false);
     }
   }
 
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-bold tracking-tight">Mine ønskelister</h1>
+      <h1 className="text-3xl font-bold tracking-tight">{t("lists.dashboard.title")}</h1>
 
       <form onSubmit={create} className="card grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
         <div>
           <label className="label" htmlFor="title">
-            Ny liste
+            {t("lists.dashboard.newList")}
           </label>
           <input
             id="title"
@@ -68,17 +73,17 @@ function Lists() {
             maxLength={100}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="fx Mine 30 år 🎂"
+            placeholder={t("lists.dashboard.titlePlaceholder")}
           />
         </div>
         <div>
           <label className="label" htmlFor="date">
-            Dato (valgfri)
+            {t("lists.dashboard.dateOptional")}
           </label>
           <input id="date" type="date" className="input" value={occasionDate} onChange={(e) => setOccasionDate(e.target.value)} />
         </div>
         <button type="submit" className="btn-primary" disabled={busy}>
-          Opret liste
+          {t("lists.dashboard.create")}
         </button>
       </form>
 
@@ -89,9 +94,9 @@ function Lists() {
       )}
 
       {lists === null ? (
-        <p className="text-stone-500">Indlæser…</p>
+        <p className="text-stone-500">{t("common.loading")}</p>
       ) : lists.length === 0 ? (
-        <p className="text-stone-500">Du har ingen lister endnu. Opret din første ovenfor.</p>
+        <p className="text-stone-500">{t("lists.dashboard.empty")}</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {lists.map((list) => (
@@ -99,14 +104,16 @@ function Lists() {
               <Link href={`/dashboard/${list.id}`} className="card block transition hover:border-rose-300 hover:shadow-md">
                 <div className="font-semibold text-stone-900">{list.title}</div>
                 <div className="mt-1 text-sm text-stone-500">
-                  {list.visibility === "private" ? "🔒 Privat" : list.visibility === "public" ? "🌍 På min profil" : "🔗 Delt via link"}
-                  {list.occasionDate && ` · ${new Date(list.occasionDate).toLocaleDateString("da-DK")}`}
+                  {t(`lists.dashboard.visibility.${list.visibility}`)}
+                  {list.occasionDate && ` · ${new Date(list.occasionDate).toLocaleDateString(intlLocale(locale))}`}
                 </div>
               </Link>
             </li>
           ))}
         </ul>
       )}
+
+      <SavedLists />
     </div>
   );
 }

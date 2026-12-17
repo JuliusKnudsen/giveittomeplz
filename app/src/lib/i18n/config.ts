@@ -19,6 +19,11 @@ export function resolveLocale(cookieValue: string | undefined | null, acceptLang
   return first.startsWith("da") ? "da" : "en";
 }
 
+/** Remembers an explicit language choice for a year. Browser only. */
+export function saveLocaleChoice(locale: Locale): void {
+  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
+}
+
 export function readCookie(cookieHeader: string | null | undefined, name: string): string | undefined {
   if (!cookieHeader) return undefined;
   for (const part of cookieHeader.split(";")) {

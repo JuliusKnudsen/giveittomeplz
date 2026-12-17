@@ -1,4 +1,5 @@
 import "server-only";
+import { translatorFor } from "@/lib/i18n/server";
 import { problem } from "./http";
 
 interface Bucket {
@@ -52,7 +53,7 @@ export function clientKey(request: Request): string {
 export function limited(request: Request, name: string, limit: number, windowMs: number, identity?: string): Response | null {
   const result = hit(`${name}:${identity ?? clientKey(request)}`, limit, windowMs);
   if (result.ok) return null;
-  const response = problem(429, "rate_limited", "For mange forespørgsler. Prøv igen om lidt.");
+  const response = problem(429, "rate_limited", translatorFor(request).t("api.rateLimited"));
   response.headers.set("retry-after", String(result.retryAfterSeconds));
   return response;
 }

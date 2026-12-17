@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { LOCALE_COOKIE, type Locale } from "@/lib/i18n/config";
+import { saveLocaleChoice, type Locale } from "@/lib/i18n/config";
 import { useT } from "@/lib/i18n/client";
 
 function DanishFlag() {
@@ -46,7 +46,7 @@ export function LanguageSwitch() {
 
   const choose = (next: Locale) => {
     if (next === locale) return;
-    document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+    saveLocaleChoice(next);
     router.refresh();
   };
 

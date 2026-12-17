@@ -4,6 +4,8 @@ import type {
   ListPatch,
   Profile,
   ReserveResult,
+  SaveListResult,
+  SavedListSummary,
   TipsByMonth,
   Wish,
   WishCreate,
@@ -45,6 +47,19 @@ export interface Repository {
   deleteProfile(uid: string): Promise<boolean>;
   /** Matches the start of the full name, or the start of any word in it. Results are sorted by name. */
   searchProfiles(query: string, limit: number): Promise<Profile[]>;
+
+  /**
+   * Bookmarks another person's list. Idempotent. Own and private lists are refused, and an
+   * account can hold at most MAX_SAVED_LISTS bookmarks.
+   */
+  saveList(uid: string, listId: string): Promise<SaveListResult>;
+  unsaveList(uid: string, listId: string): Promise<boolean>;
+  isListSaved(uid: string, listId: string): Promise<boolean>;
+  /**
+   * Newest first. Lists that were deleted or have become private are skipped (deleted ones are
+   * also cleaned up), so the result may be shorter than what is stored.
+   */
+  listSavedLists(uid: string): Promise<SavedListSummary[]>;
 
   /** Tips received per month, entered by the site owner. */
   getTips(): Promise<TipsByMonth>;

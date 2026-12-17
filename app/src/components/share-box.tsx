@@ -2,8 +2,10 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
+import { useT } from "@/lib/i18n/client";
 
 export function ShareBox({ listId }: { listId: string }) {
+  const { t } = useT();
   const [copied, setCopied] = useState(false);
   // Built in the browser so it is always correct for the current domain.
   const url = typeof window === "undefined" ? `/l/${listId}` : `${window.location.origin}/l/${listId}`;
@@ -20,14 +22,14 @@ export function ShareBox({ listId }: { listId: string }) {
         <QRCodeSVG value={url} size={112} />
       </div>
       <div className="min-w-0 flex-1 space-y-2">
-        <h2 className="font-semibold">Del din liste</h2>
-        <input readOnly aria-label="Link til listen" className="input" value={url} onFocus={(e) => e.currentTarget.select()} />
+        <h2 className="font-semibold">{t("visitor.share.title")}</h2>
+        <input readOnly aria-label={t("visitor.share.linkLabel")} className="input" value={url} onFocus={(e) => e.currentTarget.select()} />
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-primary" onClick={() => void copy()}>
-            {copied ? "Kopieret ✓" : "Kopiér link"}
+            {copied ? t("visitor.share.copied") : t("visitor.share.copy")}
           </button>
           <a href={`/l/${listId}`} target="_blank" rel="noreferrer" className="btn-secondary">
-            Se som gæst
+            {t("visitor.share.viewAsGuest")}
           </a>
         </div>
       </div>

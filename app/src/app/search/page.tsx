@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 import { PeopleSearch } from "@/components/people-search";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Find en person",
-  description: "Søg efter en person og se de ønskelister, de har valgt at dele offentligt.",
-  robots: { index: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("people.search.metaTitle"), description: t("people.search.metaDescription"), robots: { index: false } };
+}
 
-export default function SearchPage() {
+export default async function SearchPage() {
+  const { t } = await getT();
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Find en person</h1>
-        <p className="mt-2 text-stone-600">
-          Søg på et navn, se personens ønskelister og reservér en gave, uden at du skal oprette en bruger.
-        </p>
+        <h1 className="text-3xl font-bold tracking-tight">{t("people.search.title")}</h1>
+        <p className="mt-2 text-stone-600">{t("people.search.intro")}</p>
       </div>
       <PeopleSearch />
     </div>

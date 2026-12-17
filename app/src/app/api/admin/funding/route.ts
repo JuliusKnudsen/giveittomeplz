@@ -1,4 +1,5 @@
 import { tipUpdateSchema } from "@/lib/domain";
+import { translatorFor } from "@/lib/i18n/server";
 import { getRepository } from "@/lib/repository";
 import { isAdmin } from "@/lib/server/admin";
 import { authenticate, type AuthUser } from "@/lib/server/auth";
@@ -6,8 +7,8 @@ import { json, parseBody, problem, unauthorized } from "@/lib/server/http";
 
 async function requireAdmin(request: Request): Promise<{ user: AuthUser } | { response: Response }> {
   const user = await authenticate(request);
-  if (!user) return { response: unauthorized() };
-  if (!isAdmin(user.uid)) return { response: problem(403, "forbidden", "Kun ejeren af siden har adgang.") };
+  if (!user) return { response: unauthorized(request) };
+  if (!isAdmin(user.uid)) return { response: problem(403, "forbidden", translatorFor(request).t("api.forbidden")) };
   return { user };
 }
 

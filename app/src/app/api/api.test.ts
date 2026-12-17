@@ -42,6 +42,14 @@ beforeEach(() => {
 });
 
 describe("authentication", () => {
+  it("answers in the visitor's language", async () => {
+    const message = async (headers: Record<string, string>) => (await (await listsRoute.GET(request("GET", undefined, headers))).json()).error;
+    expect(await message({ cookie: "locale=en" })).toEqual({ code: "unauthorized", message: "You need to be signed in." });
+    expect((await message({})).message).toBe("Du skal være logget ind.");
+    expect((await message({ "accept-language": "en-GB,en;q=0.9" })).message).toBe("You need to be signed in.");
+    expect((await message({ cookie: "locale=da", "accept-language": "en" })).message).toBe("Du skal være logget ind.");
+  });
+
   it("rejects requests without a valid token", async () => {
     expect((await listsRoute.GET(request("GET"))).status).toBe(401);
     expect((await listsRoute.POST(request("POST", { title: "x" }, { authorization: "Bearer nope" }))).status).toBe(401);

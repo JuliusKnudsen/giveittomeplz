@@ -1,4 +1,41 @@
 ﻿import { defineArea } from "./define";
 
-export const saved = defineArea({ da: {}, en: {} });
+export const saved = defineArea({
+  da: {
+    heading: "Gemte lister",
+    save: "Gem liste",
+    savedState: "Gemt ✓",
+    loginToSave: "Log ind for at gemme listen",
+    remove: "Fjern",
+    removeLabel: "Fjern “{title}” fra gemte lister",
+    emptyText: "Du har ikke gemt nogen lister endnu. {link} for at komme i gang.",
+    emptyLink: "Find en person",
+    loading: "Henter gemte lister…",
+    ownerBy: "Af {name}",
+    wishOne: "1 ønske",
+    wishMany: "{count} ønsker",
+    saveFailed: "Kunne ikke gemme listen. Prøv igen.",
+    removeFailed: "Kunne ikke fjerne listen. Prøv igen.",
+    loadFailed: "Kunne ikke hente dine gemte lister.",
+    limitReached: "Du har gemt det maksimale antal lister. Fjern nogle for at gemme flere.",
+  },
+  en: {
+    heading: "Saved lists",
+    save: "Save list",
+    savedState: "Saved ✓",
+    loginToSave: "Sign in to save this list",
+    remove: "Remove",
+    removeLabel: "Remove “{title}” from saved lists",
+    emptyText: "You haven't saved any lists yet. {link} to get started.",
+    emptyLink: "Find a person",
+    loading: "Loading saved lists…",
+    ownerBy: "By {name}",
+    wishOne: "1 wish",
+    wishMany: "{count} wishes",
+    saveFailed: "Couldn't save the list. Please try again.",
+    removeFailed: "Couldn't remove the list. Please try again.",
+    loadFailed: "Couldn't load your saved lists.",
+    limitReached: "You've reached the maximum number of saved lists. Remove some to save more.",
+  },
+});
 

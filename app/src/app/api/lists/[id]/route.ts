@@ -23,7 +23,7 @@ export async function PATCH(request: Request, { params }: Context) {
   if ("response" in body) return body.response;
 
   const list = await getRepository().updateList(id, body.data);
-  return list ? json({ list }) : notFound();
+  return list ? json({ list }) : notFound(request);
 }
 
 export async function DELETE(request: Request, { params }: Context) {

@@ -22,6 +22,7 @@ import {
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { authErrorMessage, isCancelled, isMfaRequired } from "@/lib/auth-errors";
 import { clientAuth, devAuth, firebaseConfigured } from "@/lib/firebase-client";
+import { useT } from "@/lib/i18n/client";
 
 export interface CurrentUser {
   uid: string;
@@ -32,9 +33,9 @@ import type { SocialProvider } from "@/lib/auth-providers";
 
 export type { SocialProvider };
 
-/** Shown while a sign-in is paused waiting for an authenticator-app code. */
+/** Shown while a sign-in is paused waiting for an authenticator-app code. A null label means "use the default name". */
 export interface MfaChallenge {
-  factors: { uid: string; label: string }[];
+  factors: { uid: string; label: string | null }[];
 }
 
 interface AuthContextValue {
@@ -89,20 +90,23 @@ const getDevUser = () => (devAuth ? window.localStorage.getItem(DEV_KEY) : null)
 const subscribeNever = () => () => {};
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useT();
   const devName = useSyncExternalStore(subscribeDev, getDevUser, () => null);
   // False during server render and hydration, so a stored dev login is not mistaken for "signed out".
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [firebaseReady, setFirebaseReady] = useState(!firebaseConfigured || devAuth);
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null);
-  const [authError, setAuthError] = useState<string | null>(null);
+  // Kept as the raw error and translated on render, so the message follows the language.
+  const [authFailure, setAuthFailure] = useState<{ error: unknown } | null>(null);
+  const authError = useMemo(() => (authFailure ? authErrorMessage(t, authFailure.error) : null), [authFailure, t]);
   const resolverRef = useRef<MultiFactorResolver | null>(null);
 
   const beginMfa = useCallback((error: unknown) => {
     const resolver = getMultiFactorResolver(clientAuth(), error as MultiFactorError);
     resolverRef.current = resolver;
     setMfaChallenge({
-      factors: resolver.hints.map((hint) => ({ uid: hint.uid, label: hint.displayName ?? "Authenticator-app" })),
+      factors: resolver.hints.map((hint) => ({ uid: hint.uid, label: hint.displayName ?? null })),
     });
   }, []);
 
@@ -119,16 +123,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!firebaseConfigured || devAuth) return;
     getRedirectResult(clientAuth()).catch((error: unknown) => {
       if (isMfaRequired(error)) beginMfa(error);
-      else if (!isCancelled(error)) setAuthError(authErrorMessage(error));
+      else if (!isCancelled(error)) setAuthFailure({ error });
     });
   }, [beginMfa]);
 
   const user = useMemo<CurrentUser | null>(() => {
     if (devAuth) return devName ? { uid: `dev-${devName}`, label: devName } : null;
     return firebaseUser
-      ? { uid: firebaseUser.uid, label: firebaseUser.displayName ?? firebaseUser.email ?? "Bruger" }
+      ? { uid: firebaseUser.uid, label: firebaseUser.displayName ?? firebaseUser.email ?? t("auth.user.fallback") }
       : null;
-  }, [devName, firebaseUser]);
+  }, [devName, firebaseUser, t]);
 
   const getToken = useCallback(async () => {
     if (devAuth) return devName ? `dev:${devName}` : null;
@@ -157,11 +161,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       devMode: devAuth,
       mfaChallenge,
       authError,
-      clearAuthError: () => setAuthError(null),
+      clearAuthError: () => setAuthFailure(null),
       getToken,
       // A full-page redirect instead of a popup: nothing to block, and it works on phones.
       signInWithProvider: async (provider) => {
-        setAuthError(null);
+        setAuthFailure(null);
         await signInWithRedirect(clientAuth(), createProvider(provider));
       },
       signInWithEmail: (email, password, create) =>

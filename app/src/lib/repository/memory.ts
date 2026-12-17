@@ -1,11 +1,14 @@
 import { newId, secretMatches } from "../ids";
-import { normalizeName } from "../domain";
+import { MAX_SAVED_LISTS, normalizeName } from "../domain";
 import type {
   CancelResult,
   ListInput,
   ListPatch,
   Profile,
   ReserveResult,
+  SaveListResult,
+  SavedList,
+  SavedListSummary,
   TipsByMonth,
   Wish,
   WishCreate,
@@ -14,11 +17,14 @@ import type {
 } from "../domain";
 import {
   applyWishUpdate,
+  bySavedAtDesc,
   byName,
   newProfileDoc,
   newWishFields,
   profileMatches,
+  saveBlockedReason,
   toProfile,
+  toSavedSummary,
   type ProfileDoc,
 } from "./shared";
 import type { Repository } from "./types";
@@ -31,6 +37,7 @@ export class MemoryRepository implements Repository {
   private wishes = new Map<string, Map<string, Wish>>();
   private profiles = new Map<string, ProfileDoc>();
   private tips: TipsByMonth = {};
+  private saved = new Map<string, Map<string, SavedList>>();
 
   async createList(ownerId: string, input: ListInput): Promise<WishList> {
     const timestamp = now();
@@ -157,6 +164,42 @@ export class MemoryRepository implements Repository {
       .map(([id, doc]) => toProfile(id, doc))
       .sort(byName)
       .slice(0, limit);
+  }
+
+  async saveList(uid: string, listId: string): Promise<SaveListResult> {
+    const blocked = saveBlockedReason(this.lists.get(listId) ?? null, uid);
+    if (blocked) return blocked;
+    const saved = this.saved.get(uid) ?? new Map<string, SavedList>();
+    if (saved.has(listId)) return "ok";
+    if (saved.size >= MAX_SAVED_LISTS) return "limit_reached";
+    saved.set(listId, { listId, savedAt: now() });
+    this.saved.set(uid, saved);
+    return "ok";
+  }
+
+  async unsaveList(uid: string, listId: string): Promise<boolean> {
+    return this.saved.get(uid)?.delete(listId) ?? false;
+  }
+
+  async isListSaved(uid: string, listId: string): Promise<boolean> {
+    return this.saved.get(uid)?.has(listId) ?? false;
+  }
+
+  async listSavedLists(uid: string): Promise<SavedListSummary[]> {
+    const saved = this.saved.get(uid);
+    if (!saved) return [];
+    const summaries: SavedListSummary[] = [];
+    for (const entry of saved.values()) {
+      const list = this.lists.get(entry.listId) ?? null;
+      if (!list) {
+        saved.delete(entry.listId);
+        continue;
+      }
+      const ownerName = this.profiles.get(list.ownerId)?.displayName ?? null;
+      const summary = toSavedSummary(entry, list, ownerName, this.wishes.get(list.id)?.size ?? 0);
+      if (summary) summaries.push(summary);
+    }
+    return summaries.sort(bySavedAtDesc);
   }
 
   async getTips(): Promise<TipsByMonth> {

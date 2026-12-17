@@ -5,13 +5,13 @@ import { json, parseBody, unauthorized } from "@/lib/server/http";
 
 export async function GET(request: Request) {
   const user = await authenticate(request);
-  if (!user) return unauthorized();
+  if (!user) return unauthorized(request);
   return json({ lists: await getRepository().listListsByOwner(user.uid) });
 }
 
 export async function POST(request: Request) {
   const user = await authenticate(request);
-  if (!user) return unauthorized();
+  if (!user) return unauthorized(request);
 
   const body = await parseBody(request, listInputSchema);
   if ("response" in body) return body.response;

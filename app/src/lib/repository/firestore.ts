@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { newId, secretMatches } from "../ids";
-import { normalizeName } from "../domain";
+import { MAX_SAVED_LISTS, normalizeName } from "../domain";
 import type {
   CancelResult,
   ListInput,
@@ -8,6 +8,9 @@ import type {
   Profile,
   Reservation,
   ReserveResult,
+  SaveListResult,
+  SavedList,
+  SavedListSummary,
   TipsByMonth,
   Wish,
   WishCreate,
@@ -16,10 +19,13 @@ import type {
 } from "../domain";
 import {
   applyWishUpdate,
+  bySavedAtDesc,
   byName,
   newProfileDoc,
   newWishFields,
+  saveBlockedReason,
   toProfile,
+  toSavedSummary,
   withWishDefaults,
   type ProfileDoc,
   type WishFields,
@@ -34,6 +40,7 @@ type ListDoc = Omit<WishList, "id">;
  * Firestore layout:
  *   lists/{listId}/wishes/{wishId}
  *   profiles/{uid}            (only people who opted in to being found)
+ *   users/{uid}/savedLists/{listId}   ({ listId, savedAt }, lists this user bookmarked)
  *   config/funding            ({ tips: { "YYYY-MM": amount } })
  */
 export class FirestoreRepository implements Repository {
@@ -49,6 +56,14 @@ export class FirestoreRepository implements Repository {
 
   private profileRef(uid: string) {
     return this.db.collection("profiles").doc(uid);
+  }
+
+  private savedCollection(uid: string) {
+    return this.db.collection("users").doc(uid).collection("savedLists");
+  }
+
+  private savedRef(uid: string, listId: string) {
+    return this.savedCollection(uid).doc(listId);
   }
 
   private toList(id: string, data: FirebaseFirestore.DocumentData): WishList {
@@ -234,6 +249,76 @@ export class FirestoreRepository implements Repository {
       for (const doc of snapshot.docs) found.set(doc.id, toProfile(doc.id, doc.data() as ProfileDoc));
     }
     return [...found.values()].sort(byName).slice(0, limit);
+  }
+
+  async saveList(uid: string, listId: string): Promise<SaveListResult> {
+    const ref = this.savedRef(uid, listId);
+    return this.db.runTransaction(async (tx) => {
+      const [list, existing] = await Promise.all([tx.get(this.listRef(listId)), tx.get(ref)]);
+      const blocked = saveBlockedReason(list.exists ? this.toList(listId, list.data()!) : null, uid);
+      if (blocked) return blocked;
+      if (existing.exists) return "ok";
+      // The cap is best effort: two simultaneous saves can overshoot it by a few entries.
+      const count = (await this.savedCollection(uid).count().get()).data().count;
+      if (count >= MAX_SAVED_LISTS) return "limit_reached";
+      tx.create(ref, { listId, savedAt: now() } satisfies SavedList);
+      return "ok";
+    });
+  }
+
+  async unsaveList(uid: string, listId: string): Promise<boolean> {
+    const ref = this.savedRef(uid, listId);
+    return this.db.runTransaction(async (tx) => {
+      if (!(await tx.get(ref)).exists) return false;
+      tx.delete(ref);
+      return true;
+    });
+  }
+
+  async isListSaved(uid: string, listId: string): Promise<boolean> {
+    return (await this.savedRef(uid, listId).get()).exists;
+  }
+
+  async listSavedLists(uid: string): Promise<SavedListSummary[]> {
+    const snapshot = await this.savedCollection(uid).limit(MAX_SAVED_LISTS).get();
+    const entries = snapshot.docs.map((doc) => ({ ...(doc.data() as SavedList), listId: doc.id }));
+    if (entries.length === 0) return [];
+
+    const listSnapshots = await this.db.getAll(...entries.map((entry) => this.listRef(entry.listId)));
+    const lists = new Map<string, WishList>();
+    for (const doc of listSnapshots) if (doc.exists) lists.set(doc.id, this.toList(doc.id, doc.data()!));
+
+    // Bookmarks to deleted lists are dropped. Private lists are only hidden, in case they are shared again.
+    const gone = entries.filter((entry) => !lists.has(entry.listId));
+    if (gone.length > 0) {
+      const batch = this.db.batch();
+      for (const entry of gone) batch.delete(this.savedRef(uid, entry.listId));
+      await batch.commit().catch(() => undefined);
+    }
+
+    const visible = entries.filter((entry) => {
+      const list = lists.get(entry.listId);
+      return list !== undefined && list.visibility !== "private";
+    });
+    const ownerIds = [...new Set(visible.map((entry) => lists.get(entry.listId)!.ownerId))];
+    const [profileSnapshots, counts] = await Promise.all([
+      ownerIds.length > 0 ? this.db.getAll(...ownerIds.map((id) => this.profileRef(id))) : [],
+      Promise.all(
+        visible.map(async (entry) => {
+          return (await this.listRef(entry.listId).collection("wishes").count().get()).data().count;
+        }),
+      ),
+    ]);
+    const names = new Map<string, string>();
+    for (const doc of profileSnapshots) if (doc.exists) names.set(doc.id, (doc.data() as ProfileDoc).displayName);
+
+    const summaries: SavedListSummary[] = [];
+    visible.forEach((entry, index) => {
+      const list = lists.get(entry.listId)!;
+      const summary = toSavedSummary(entry, list, names.get(list.ownerId) ?? null, counts[index]);
+      if (summary) summaries.push(summary);
+    });
+    return summaries.sort(bySavedAtDesc);
   }
 
   async getTips(): Promise<TipsByMonth> {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createTranslator } from "@/lib/i18n/translate";
 import { authErrorMessage, isCancelled, isMfaRequired, normalizeTotpCode } from "./auth-errors";
 
 describe("auth error handling", () => {
@@ -15,12 +16,17 @@ describe("auth error handling", () => {
     expect(isCancelled({ code: "auth/popup-blocked" })).toBe(false);
   });
 
-  it("maps known codes to Danish messages and falls back otherwise", () => {
-    expect(authErrorMessage({ code: "auth/account-exists-with-different-credential" })).toContain("anden loginmetode");
-    expect(authErrorMessage({ code: "auth/invalid-verification-code" })).toContain("Koden er forkert");
-    expect(authErrorMessage({ code: "auth/unverified-email" })).toContain("Bekræft din e-mail");
-    expect(authErrorMessage({ code: "auth/something-new" })).toBe("Kunne ikke logge ind. Prøv igen.");
-    expect(authErrorMessage(undefined, "custom")).toBe("custom");
+  it("maps known codes to translated messages and falls back otherwise", () => {
+    const da = createTranslator("da").t;
+    const en = createTranslator("en").t;
+    expect(authErrorMessage(da, { code: "auth/account-exists-with-different-credential" })).toContain("anden loginmetode");
+    expect(authErrorMessage(da, { code: "auth/invalid-verification-code" })).toContain("Koden er forkert");
+    expect(authErrorMessage(da, { code: "auth/unverified-email" })).toContain("Bekræft din e-mail");
+    expect(authErrorMessage(da, { code: "auth/something-new" })).toBe("Kunne ikke logge ind. Prøv igen.");
+    expect(authErrorMessage(da, undefined, "custom")).toBe("custom");
+
+    expect(authErrorMessage(en, { code: "auth/invalid-credential" })).toBe("Wrong email or password.");
+    expect(authErrorMessage(en, { code: "auth/something-new" })).toBe("Couldn't sign in. Please try again.");
   });
 });
 

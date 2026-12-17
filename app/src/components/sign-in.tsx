@@ -3,18 +3,20 @@
 import { useState } from "react";
 import { authErrorMessage, isCancelled, normalizeTotpCode } from "@/lib/auth-errors";
 import { parseEnabledProviders } from "@/lib/auth-providers";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { useAuth, type SocialProvider } from "./auth-provider";
 import { GitHubIcon, GoogleIcon, MicrosoftIcon } from "./provider-icons";
 
 // NEXT_PUBLIC_* values are inlined at build time, so the variable must be referenced statically.
 const ENABLED_PROVIDERS = parseEnabledProviders(process.env.NEXT_PUBLIC_AUTH_PROVIDERS);
 
-const PROVIDERS: { id: SocialProvider; label: string; icon: React.ReactNode }[] = (
+const PROVIDERS: { id: SocialProvider; label: MessageKey; icon: React.ReactNode }[] = (
   [
-    { id: "google", label: "Fortsæt med Google", icon: <GoogleIcon /> },
-    { id: "microsoft", label: "Fortsæt med Microsoft", icon: <MicrosoftIcon /> },
-    { id: "github", label: "Fortsæt med GitHub", icon: <GitHubIcon /> },
-  ] as { id: SocialProvider; label: string; icon: React.ReactNode }[]
+    { id: "google", label: "auth.signIn.provider.google", icon: <GoogleIcon /> },
+    { id: "microsoft", label: "auth.signIn.provider.microsoft", icon: <MicrosoftIcon /> },
+    { id: "github", label: "auth.signIn.provider.github", icon: <GitHubIcon /> },
+  ] as { id: SocialProvider; label: MessageKey; icon: React.ReactNode }[]
 ).filter((provider) => ENABLED_PROVIDERS.includes(provider.id));
 
 function Divider({ children }: { children: React.ReactNode }) {
@@ -36,6 +38,7 @@ function ErrorText({ children }: { children: React.ReactNode }) {
 }
 
 function MfaStep() {
+  const { t } = useT();
   const { mfaChallenge, completeMfa, cancelMfa } = useAuth();
   const [code, setCode] = useState("");
   const [factorUid, setFactorUid] = useState(mfaChallenge?.factors[0]?.uid);
@@ -46,7 +49,7 @@ function MfaStep() {
     event.preventDefault();
     const normalized = normalizeTotpCode(code);
     if (!normalized) {
-      setError("Koden skal være 6 cifre.");
+      setError(t("auth.mfa.codeInvalid"));
       return;
     }
     setBusy(true);
@@ -54,7 +57,7 @@ function MfaStep() {
     try {
       await completeMfa(normalized, factorUid);
     } catch (e) {
-      setError(authErrorMessage(e, "Kunne ikke bekræfte koden. Prøv igen."));
+      setError(authErrorMessage(t, e, t("auth.mfa.confirmFailed")));
       setBusy(false);
     }
   }
@@ -63,21 +66,19 @@ function MfaStep() {
     <div className="space-y-5">
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-2xl">🔐</div>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Bekræft det er dig</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Åbn din authenticator-app (fx Microsoft Authenticator eller Google Authenticator) og indtast den 6-cifrede kode.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("auth.mfa.title")}</h1>
+        <p className="mt-1 text-sm text-stone-600">{t("auth.mfa.intro")}</p>
       </div>
       <form onSubmit={submit} className="space-y-3">
         {mfaChallenge && mfaChallenge.factors.length > 1 && (
           <div>
             <label className="label" htmlFor="mfa-factor">
-              Authenticator
+              {t("auth.mfa.authenticator")}
             </label>
             <select id="mfa-factor" className="input" value={factorUid} onChange={(e) => setFactorUid(e.target.value)}>
               {mfaChallenge.factors.map((factor) => (
                 <option key={factor.uid} value={factor.uid}>
-                  {factor.label}
+                  {factor.label ?? t("auth.mfa.defaultName")}
                 </option>
               ))}
             </select>
@@ -85,7 +86,7 @@ function MfaStep() {
         )}
         <div>
           <label className="label" htmlFor="mfa-code">
-            Kode
+            {t("auth.mfa.code")}
           </label>
           <input
             id="mfa-code"
@@ -101,10 +102,10 @@ function MfaStep() {
         </div>
         {error && <ErrorText>{error}</ErrorText>}
         <button type="submit" className="btn-primary h-11 w-full" disabled={busy}>
-          Bekræft
+          {t("auth.mfa.confirm")}
         </button>
         <button type="button" className="btn-ghost w-full" onClick={cancelMfa}>
-          Annullér
+          {t("auth.mfa.cancel")}
         </button>
       </form>
     </div>
@@ -112,6 +113,7 @@ function MfaStep() {
 }
 
 function DevLogin() {
+  const { t } = useT();
   const { signInDev } = useAuth();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -122,27 +124,32 @@ function DevLogin() {
       onSubmit={(event) => {
         event.preventDefault();
         if (/^[A-Za-z0-9_-]{1,40}$/.test(name)) signInDev(name);
-        else setError("Brug kun bogstaver (a-z), tal, - og _.");
+        else setError(t("auth.dev.invalidName"));
       }}
     >
-      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-        Dev-login: kun til lokal test og deaktiveret i produktion.
-      </p>
+      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{t("auth.dev.notice")}</p>
       <div>
         <label className="label" htmlFor="dev-name">
-          Brugernavn
+          {t("auth.dev.username")}
         </label>
-        <input id="dev-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="fx julius" />
+        <input
+          id="dev-name"
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("auth.dev.usernamePlaceholder")}
+        />
       </div>
       {error && <ErrorText>{error}</ErrorText>}
       <button type="submit" className="btn-primary h-11 w-full">
-        Fortsæt
+        {t("auth.dev.continue")}
       </button>
     </form>
   );
 }
 
 export function SignIn() {
+  const { t, rich } = useT();
   const { canSignIn, devMode, mfaChallenge, authError, clearAuthError, signInWithProvider, signInWithEmail } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -159,7 +166,7 @@ export function SignIn() {
       // Provider sign-in leaves the page, so keep the spinner state until it unloads.
       if (kind === "email") setPending(null);
     } catch (e) {
-      if (!isCancelled(e)) setError(authErrorMessage(e));
+      if (!isCancelled(e)) setError(authErrorMessage(t, e));
       setPending(null);
     }
   }
@@ -169,10 +176,14 @@ export function SignIn() {
   if (!canSignIn) {
     return (
       <div className="space-y-2 text-sm text-stone-700">
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900">Login er ikke sat op</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900">{t("auth.signIn.notConfigured.title")}</h1>
         <p>
-          Sæt <code>NEXT_PUBLIC_FIREBASE_*</code> i <code>.env.local</code> (se <code>.env.example</code>), eller brug{" "}
-          <code>NEXT_PUBLIC_AUTH_MODE=dev</code> til lokal test.
+          {rich("auth.signIn.notConfigured.body", {
+            firebaseEnv: <code>NEXT_PUBLIC_FIREBASE_*</code>,
+            envLocal: <code>.env.local</code>,
+            envExample: <code>.env.example</code>,
+            devEnv: <code>NEXT_PUBLIC_AUTH_MODE=dev</code>,
+          })}
         </p>
       </div>
     );
@@ -184,10 +195,8 @@ export function SignIn() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Velkommen 👋</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Log ind eller opret en bruger for at lave og styre dine ønskelister. Dine gæster behøver ingen bruger.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("auth.signIn.welcome")}</h1>
+        <p className="mt-1 text-sm text-stone-600">{t("auth.signIn.intro")}</p>
       </div>
 
       {devMode ? (
@@ -208,19 +217,19 @@ export function SignIn() {
                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 disabled:opacity-60"
                   >
                     <span className="absolute left-4 flex h-5 w-5 items-center justify-center">{provider.icon}</span>
-                    {pending === provider.id ? "Sender dig videre…" : provider.label}
+                    {pending === provider.id ? t("auth.login.redirecting") : t(provider.label)}
                   </button>
                 ))}
               </div>
 
-              <Divider>eller med e-mail</Divider>
+              <Divider>{t("auth.signIn.orEmail")}</Divider>
             </>
           )}
 
-          <div role="tablist" aria-label="Login eller opret bruger" className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
+          <div role="tablist" aria-label={t("auth.signIn.tabs.label")} className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
             {[
-              { id: false, label: "Log ind" },
-              { id: true, label: "Opret bruger" },
+              { id: false, label: t("auth.signIn.tabs.signIn") },
+              { id: true, label: t("auth.signIn.tabs.create") },
             ].map((tab) => (
               <button
                 key={tab.label}
@@ -246,7 +255,7 @@ export function SignIn() {
           >
             <div>
               <label className="label" htmlFor="email">
-                E-mail
+                {t("auth.signIn.email")}
               </label>
               <input
                 id="email"
@@ -256,12 +265,12 @@ export function SignIn() {
                 className="input"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="dig@eksempel.dk"
+                placeholder={t("auth.signIn.emailPlaceholder")}
               />
             </div>
             <div>
               <label className="label" htmlFor="password">
-                Adgangskode
+                {t("auth.signIn.password")}
               </label>
               <input
                 id="password"
@@ -275,7 +284,7 @@ export function SignIn() {
               />
             </div>
             <button type="submit" className="btn-primary h-11 w-full" disabled={busy}>
-              {pending === "email" ? "Vent…" : creating ? "Opret bruger" : "Log ind"}
+              {pending === "email" ? t("auth.signIn.wait") : creating ? t("auth.signIn.tabs.create") : t("auth.signIn.tabs.signIn")}
             </button>
           </form>
         </>

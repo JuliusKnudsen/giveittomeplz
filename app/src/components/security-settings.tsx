@@ -11,6 +11,9 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { authErrorCode, authErrorMessage, normalizeTotpCode } from "@/lib/auth-errors";
+import { useT } from "@/lib/i18n/client";
+import { intlLocale } from "@/lib/i18n/config";
+import type { Translator } from "@/lib/i18n/translate";
 import { useAuth } from "./auth-provider";
 
 const ISSUER = "GiveItToMePlz";
@@ -21,6 +24,7 @@ interface Enrollment {
 }
 
 function EmailVerification({ user }: { user: User }) {
+  const { t } = useT();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,20 +36,17 @@ function EmailVerification({ user }: { user: User }) {
       await sendEmailVerification(user);
       setSent(true);
     } catch (e) {
-      setError(authErrorMessage(e, "Kunne ikke sende e-mailen. Prøv igen om lidt."));
+      setError(authErrorMessage(t, e, t("auth.security.verify.failed")));
     }
   }
 
   return (
     <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-      <p className="font-medium">Bekræft din e-mail ({user.email})</p>
-      <p className="mt-1">
-        Du skal have bekræftet din e-mail, før du kan tilføje en authenticator-app. Åbn linket i den mail, vi har sendt, og log
-        derefter ind igen.
-      </p>
+      <p className="font-medium">{t("auth.security.verify.title", { email: user.email })}</p>
+      <p className="mt-1">{t("auth.security.verify.body")}</p>
       <div className="mt-3 flex items-center gap-3">
         <button type="button" className="btn-secondary" onClick={() => void resend()} disabled={sent}>
-          {sent ? "Sendt ✓" : "Send e-mailen igen"}
+          {sent ? t("auth.security.verify.sent") : t("auth.security.verify.resend")}
         </button>
         {error && (
           <span role="alert" className="text-red-700">
@@ -58,10 +59,11 @@ function EmailVerification({ user }: { user: User }) {
 }
 
 function Authenticators({ user }: { user: User }) {
+  const { t, locale } = useT();
   const [factors, setFactors] = useState<MultiFactorInfo[]>(() => [...multiFactor(user).enrolledFactors]);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState("");
-  const [name, setName] = useState("Min authenticator");
+  const [name, setName] = useState(() => t("auth.security.mfa.defaultLabel"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -73,13 +75,16 @@ function Authenticators({ user }: { user: User }) {
     try {
       const session = await multiFactor(user).getSession();
       const secret = await TotpMultiFactorGenerator.generateSecret(session);
-      setEnrollment({ secret, qrUrl: secret.generateQrCodeUrl(user.email ?? user.displayName ?? "bruger", ISSUER) });
+      setEnrollment({
+        secret,
+        qrUrl: secret.generateQrCodeUrl(user.email ?? user.displayName ?? t("auth.security.mfa.qrFallback"), ISSUER),
+      });
       setCode("");
     } catch (e) {
       setError(
         authErrorCode(e).includes("operation-not-allowed")
-          ? "Authenticator-app er ikke slået til for projektet. Aktivér TOTP under Authentication → Sign-in method → Multi-factor authentication i Firebase."
-          : authErrorMessage(e, "Kunne ikke starte opsætningen. Prøv igen."),
+          ? t("auth.security.mfa.notEnabled")
+          : authErrorMessage(t, e, t("auth.security.mfa.startFailed")),
       );
     } finally {
       setBusy(false);
@@ -91,32 +96,32 @@ function Authenticators({ user }: { user: User }) {
     if (!enrollment) return;
     const normalized = normalizeTotpCode(code);
     if (!normalized) {
-      setError("Koden skal være 6 cifre.");
+      setError(t("auth.mfa.codeInvalid"));
       return;
     }
     setBusy(true);
     setError(null);
     try {
       const assertion = TotpMultiFactorGenerator.assertionForEnrollment(enrollment.secret, normalized);
-      await multiFactor(user).enroll(assertion, name.trim() || "Min authenticator");
+      await multiFactor(user).enroll(assertion, name.trim() || t("auth.security.mfa.defaultLabel"));
       setEnrollment(null);
       refresh();
     } catch (e) {
-      setError(authErrorMessage(e, "Kunne ikke tilføje authenticator-appen. Prøv igen."));
+      setError(authErrorMessage(t, e, t("auth.security.mfa.addFailed")));
     } finally {
       setBusy(false);
     }
   }
 
   async function remove(factor: MultiFactorInfo) {
-    if (!window.confirm(`Fjern “${factor.displayName ?? "Authenticator-app"}”? Din konto bliver mindre sikker.`)) return;
+    if (!window.confirm(t("auth.security.mfa.removeConfirm", { name: factor.displayName ?? t("auth.mfa.defaultName") }))) return;
     setBusy(true);
     setError(null);
     try {
       await multiFactor(user).unenroll(factor);
       refresh();
     } catch (e) {
-      setError(authErrorMessage(e, "Kunne ikke fjerne authenticator-appen. Prøv igen."));
+      setError(authErrorMessage(t, e, t("auth.security.mfa.removeFailed")));
     } finally {
       setBusy(false);
     }
@@ -127,27 +132,26 @@ function Authenticators({ user }: { user: User }) {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-semibold">Tofaktor-login (authenticator-app)</h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Beskyt din konto med en engangskode fra en app som Microsoft Authenticator, Google Authenticator eller 1Password.
-          Du bliver bedt om koden, hver gang du logger ind.
-        </p>
+        <h2 className="text-xl font-semibold">{t("auth.security.mfa.title")}</h2>
+        <p className="mt-1 text-sm text-stone-600">{t("auth.security.mfa.intro")}</p>
       </div>
 
       {totp.length === 0 ? (
-        <p className="text-sm text-stone-500">Ingen authenticator-app tilknyttet endnu.</p>
+        <p className="text-sm text-stone-500">{t("auth.security.mfa.none")}</p>
       ) : (
         <ul className="space-y-2">
           {totp.map((factor) => (
             <li key={factor.uid} className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3">
               <div className="min-w-0">
-                <div className="truncate font-medium">🔐 {factor.displayName ?? "Authenticator-app"}</div>
+                <div className="truncate font-medium">🔐 {factor.displayName ?? t("auth.mfa.defaultName")}</div>
                 <div className="text-xs text-stone-500">
-                  Tilføjet {new Date(factor.enrollmentTime).toLocaleDateString("da-DK")}
+                  {t("auth.security.mfa.added", {
+                    date: new Date(factor.enrollmentTime).toLocaleDateString(intlLocale(locale)),
+                  })}
                 </div>
               </div>
               <button type="button" className="btn-danger" disabled={busy} onClick={() => void remove(factor)}>
-                Fjern
+                {t("auth.security.mfa.remove")}
               </button>
             </li>
           ))}
@@ -157,16 +161,16 @@ function Authenticators({ user }: { user: User }) {
       {enrollment ? (
         <form onSubmit={finish} className="space-y-4 rounded-xl border border-stone-200 bg-white p-4">
           <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
-            <li>Åbn din authenticator-app og vælg “Tilføj konto”.</li>
-            <li>Scan QR-koden, eller indtast nøglen manuelt.</li>
-            <li>Skriv den 6-cifrede kode, som appen viser.</li>
+            <li>{t("auth.security.mfa.step1")}</li>
+            <li>{t("auth.security.mfa.step2")}</li>
+            <li>{t("auth.security.mfa.step3")}</li>
           </ol>
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <div className="rounded-xl border border-stone-200 bg-white p-2">
               <QRCodeSVG value={enrollment.qrUrl} size={148} />
             </div>
             <div className="min-w-0 text-sm">
-              <div className="label">Nøgle til manuel indtastning</div>
+              <div className="label">{t("auth.security.mfa.manualKey")}</div>
               <code className="block break-all rounded-lg bg-stone-100 px-2 py-1 font-mono text-xs select-all">
                 {enrollment.secret.secretKey}
               </code>
@@ -175,13 +179,13 @@ function Authenticators({ user }: { user: User }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="totp-name">
-                Navn
+                {t("auth.security.mfa.name")}
               </label>
               <input id="totp-name" className="input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="totp-code">
-                Kode fra appen
+                {t("auth.security.mfa.codeFromApp")}
               </label>
               <input
                 id="totp-code"
@@ -197,16 +201,16 @@ function Authenticators({ user }: { user: User }) {
           </div>
           <div className="flex gap-2">
             <button type="submit" className="btn-primary" disabled={busy}>
-              Aktivér
+              {t("auth.security.mfa.activate")}
             </button>
             <button type="button" className="btn-ghost" onClick={() => setEnrollment(null)}>
-              Annullér
+              {t("auth.security.mfa.cancel")}
             </button>
           </div>
         </form>
       ) : (
         <button type="button" className="btn-primary" disabled={busy} onClick={() => void start()}>
-          Tilføj authenticator-app
+          {t("auth.security.mfa.add")}
         </button>
       )}
 
@@ -220,14 +224,13 @@ function Authenticators({ user }: { user: User }) {
 }
 
 export function SecuritySettings() {
+  const { t } = useT();
   const { user, firebaseUser, devMode } = useAuth();
 
   if (devMode || !firebaseUser) {
     return (
       <div className="card text-sm text-stone-700">
-        <p>
-          Du er logget ind med det lokale dev-login ({user?.label}). Tofaktor-login findes kun med rigtige Firebase-konti.
-        </p>
+        <p>{t("auth.security.devNotice", { label: user?.label ?? "" })}</p>
       </div>
     );
   }
@@ -239,7 +242,9 @@ export function SecuritySettings() {
       <div className="card space-y-1 text-sm">
         <div className="font-medium text-stone-900">{firebaseUser.displayName ?? firebaseUser.email}</div>
         {firebaseUser.displayName && firebaseUser.email && <div className="text-stone-500">{firebaseUser.email}</div>}
-        <div className="text-stone-500">Logget ind med: {providers.map(providerLabel).join(", ")}</div>
+        <div className="text-stone-500">
+          {t("auth.security.signedInWith", { providers: providers.map((id) => providerLabel(t, id)).join(", ") })}
+        </div>
       </div>
       <EmailVerification user={firebaseUser} />
       <div className="card">
@@ -249,7 +254,7 @@ export function SecuritySettings() {
   );
 }
 
-function providerLabel(id: string): string {
+function providerLabel(t: Translator["t"], id: string): string {
   switch (id) {
     case "google.com":
       return "Google";
@@ -258,7 +263,7 @@ function providerLabel(id: string): string {
     case "github.com":
       return "GitHub";
     case "password":
-      return "E-mail og adgangskode";
+      return t("auth.security.provider.password");
     default:
       return id;
   }

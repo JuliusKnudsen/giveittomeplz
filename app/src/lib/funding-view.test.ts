@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { summarizeFunding, type FundingView } from "./funding-view";
+import { createTranslator } from "@/lib/i18n/translate";
+import { formatMonth, fundingStatusText, summarizeFunding, type FundingView } from "./funding-view";
 
 const view = (overrides: Partial<FundingView>): FundingView => ({
   months: [],
@@ -36,5 +37,24 @@ describe("summarizeFunding", () => {
   it("handles a free month and different currencies", () => {
     expect(summarizeFunding(view({ totalCost: 0, totalTips: 20 })).kind).toBe("free");
     expect(summarizeFunding(view({ costCurrency: "EUR", comparable: false })).kind).toBe("uncomparable");
+  });
+});
+
+describe("localised funding text", () => {
+  const status = (locale: "da" | "en", overrides: Partial<FundingView>) =>
+    fundingStatusText(summarizeFunding(view(overrides)), createTranslator(locale));
+
+  it("words the status in the chosen language", () => {
+    expect(status("da", { totalCost: 200, totalTips: 50 })).toMatch(/^Mangler 150/);
+    expect(status("en", { totalCost: 200, totalTips: 50 })).toMatch(/150.*to go$/);
+    expect(status("da", { totalCost: 100, totalTips: 100 })).toBe("Driften er dækket ✓");
+    expect(status("en", { totalCost: 100, totalTips: 340 })).toContain("extra");
+    expect(status("en", { totalCost: 0, totalTips: 0 })).toContain("for free");
+    expect(status("en", { comparable: false })).toBe("");
+  });
+
+  it("formats months for the locale", () => {
+    expect(formatMonth("2026-12", "da")).toContain("dec");
+    expect(formatMonth("2026-03", "en")).toBe("Mar 2026");
   });
 });

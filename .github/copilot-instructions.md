@@ -14,7 +14,7 @@ Direction:
 
 # Decided Stack
 
-- App lives in `app/`: Next.js (App Router) + React + TypeScript on Node.js, Tailwind CSS (hand-written utility classes in `globals.css`, no component library yet). Frontend and API routes in one project. UI language is Danish.
+- App lives in `app/`: Next.js (App Router) + React + TypeScript on Node.js, Tailwind CSS (hand-written utility classes in `globals.css`, no component library yet). Frontend and API routes in one project. UI language is Danish with an English translation: every user-visible string goes through the i18n layer (`src/lib/i18n`, `t("area.key")`), never hardcoded.
 - Must run in a container: `app/Dockerfile` (Next.js `output: "standalone"`, port 8080) and `app/docker-compose.yml`.
 - npm is the package manager. On Windows PowerShell use `npm.cmd`/`npx.cmd` (script execution is disabled). Node, Git and a JDK were installed via winget; the JDK is at `C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot\bin` and may need adding to PATH for the Firestore emulator.
 - Cache Components is deliberately off (`next.config.ts`); public pages use `export const dynamic = "force-dynamic"`.
@@ -33,8 +33,8 @@ Direction:
 
 # Status
 
-Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests, login (Google/Microsoft/GitHub/email, TOTP MFA), people search + public profiles, star tag, link price lookup (SSRF-safe), optional Gemini cheapest-price search, rate limiting, support page and funding bar, privacy page, MIT license, CI workflow, `apphosting.yaml`, Firebase MCP config (`.vscode/mcp.json`).
-Domain: giveittomeplz.dk (registered at one.com). Firebase project: `giveittomeplz` (web app created; Firestore `(default)` created in europe-west4 with delete protection and deny-all rules deployed). Not done yet: App Hosting backend, DNS connection, billing export + tip entry in production, Open Graph preview images, e2e (Playwright) tests, account deletion from the UI, scheduled background price refresh, gift-idea suggestions.
+Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests, login (Google/Microsoft/GitHub/email, TOTP MFA), people search + public profiles, star tag, link price lookup (SSRF-safe), optional Gemini cheapest-price search, rate limiting, support page and funding bar, privacy page, MIT license, CI workflow, `apphosting.yaml`, Danish/English language switch (flag buttons, `locale` cookie, typed messages in `src/lib/i18n`), saved lists for signed-in users (`users/{uid}/savedLists/{listId}`), Firebase MCP config (`.vscode/mcp.json`).
+Domain: giveittomeplz.dk (registered at one.com), live on Firebase App Hosting with HTTPS and Google sign-in. Firebase project: `giveittomeplz` (Firestore `(default)` in europe-west4 with delete protection and deny-all rules deployed). Not done yet: billing export + tip entry in production, `www` redirect, Open Graph preview images, e2e (Playwright) tests, account deletion from the UI, scheduled background price refresh, gift-idea suggestions.
 
 # Project Preferences
 

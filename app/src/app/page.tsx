@@ -1,34 +1,21 @@
 import { HeroActions } from "@/components/hero-actions";
+import { getT } from "@/lib/i18n/server";
 
-const features = [
-  {
-    icon: "🙋",
-    title: "Kun du skal have en bruger",
-    text: "Kun ejeren af listen behøver en bruger. Alle andre kan åbne linket og reservere anonymt.",
-  },
-  {
-    icon: "🎭",
-    title: "Reservér – gerne anonymt",
-    text: "Gæster kan reservere en gave, så I undgår dobbeltgaver. Med navn eller helt anonymt – det bestemmer de selv.",
-  },
-  {
-    icon: "🚫",
-    title: "Ingen reklamer",
-    text: "Ingen betalte placeringer, ingen sponsorerede produkter. Din liste viser kun det, du selv har lagt på den.",
-  },
-];
+export default async function Home() {
+  const { t } = await getT();
+  const features = [
+    { icon: "🙋", title: t("home.feature.user.title"), text: t("home.feature.user.text") },
+    { icon: "🎭", title: t("home.feature.reserve.title"), text: t("home.feature.reserve.text") },
+    { icon: "🚫", title: t("home.feature.ads.title"), text: t("home.feature.ads.text") },
+  ];
 
-export default function Home() {
   return (
     <div className="space-y-16 py-8">
       <section className="mx-auto max-w-2xl text-center">
         <h1 className="text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl">
-          Den simple ønskeliste.
+          {t("home.headline")}
         </h1>
-        <p className="mt-4 text-lg text-stone-600">
-          Skriv dine ønsker ned, del et link, og lad andre købe gaverne til dig. Ingen reklamer, ingen betalte
-          placeringer og ingen profiler til dine gæster.
-        </p>
+        <p className="mt-4 text-lg text-stone-600">{t("home.intro")}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <HeroActions />
         </div>
@@ -45,12 +32,12 @@ export default function Home() {
       </section>
 
       <section className="card">
-        <h2 className="text-xl font-semibold">Sådan virker det</h2>
+        <h2 className="text-xl font-semibold">{t("home.how.title")}</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-stone-700">
-          <li>Log ind og opret en liste.</li>
-          <li>Tilføj dine ønsker med link, billede og pris.</li>
-          <li>Del linket eller QR-koden med familie og venner.</li>
-          <li>De reserverer gaver – og du bevarer overraskelsen.</li>
+          <li>{t("home.how.step1")}</li>
+          <li>{t("home.how.step2")}</li>
+          <li>{t("home.how.step3")}</li>
+          <li>{t("home.how.step4")}</li>
         </ol>
       </section>
     </div>

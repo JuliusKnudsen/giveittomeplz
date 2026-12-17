@@ -177,6 +177,64 @@ function repositoryContract(name: string, create: () => Promise<Repository> | Re
       expect(await repo.searchProfiles(tag, 2)).toHaveLength(2);
     });
 
+    it("saves lists per user with the same rules as visitors", async () => {
+      const owner = `owner-${Math.random()}`;
+      const fan = `fan-${Math.random()}`;
+      const shown = await repo.createList(owner, { ...listInput, title: "Shown", visibility: "public" });
+      const hidden = await repo.createList(owner, { ...listInput, title: "Hidden", visibility: "private" });
+      await repo.addWish(shown.id, wishInput);
+      const wish = (await repo.addWish(shown.id, wishInput))!;
+      await repo.reserveWish(shown.id, wish.id, { reservedBy: "Secret Santa", tokenHash: hashSecret("t") });
+
+      expect(await repo.saveList(owner, shown.id)).toBe("own_list");
+      expect(await repo.saveList(fan, hidden.id)).toBe("not_found");
+      expect(await repo.saveList(fan, "missing12345")).toBe("not_found");
+      expect(await repo.isListSaved(fan, shown.id)).toBe(false);
+
+      expect(await repo.saveList(fan, shown.id)).toBe("ok");
+      expect(await repo.saveList(fan, shown.id)).toBe("ok");
+      expect(await repo.isListSaved(fan, shown.id)).toBe(true);
+      expect(await repo.isListSaved(owner, shown.id)).toBe(false);
+
+      const saved = await repo.listSavedLists(fan);
+      expect(saved).toHaveLength(1);
+      expect(saved[0]).toMatchObject({ id: shown.id, title: "Shown", ownerName: null, occasionDate: null, wishCount: 2 });
+      expect(JSON.stringify(saved)).not.toMatch(/Secret Santa|tokenHash|reserv/i);
+
+      // Only owners who opted in to a profile are named.
+      await repo.upsertProfile(owner, "Olga Owner");
+      expect((await repo.listSavedLists(fan))[0].ownerName).toBe("Olga Owner");
+      expect(await repo.deleteProfile(owner)).toBe(true);
+
+      expect(await repo.unsaveList(fan, shown.id)).toBe(true);
+      expect(await repo.unsaveList(fan, shown.id)).toBe(false);
+      expect(await repo.listSavedLists(fan)).toEqual([]);
+      expect(await repo.listSavedLists("nobody")).toEqual([]);
+    });
+
+    it("skips saved lists that were deleted or made private, newest first", async () => {
+      const owner = `owner-${Math.random()}`;
+      const fan = `fan-${Math.random()}`;
+      const first = await repo.createList(owner, { ...listInput, title: "First" });
+      const second = await repo.createList(owner, { ...listInput, title: "Second" });
+      const third = await repo.createList(owner, { ...listInput, title: "Third", occasionDate: "2030-05-01" });
+      for (const list of [first, second, third]) {
+        await repo.saveList(fan, list.id);
+        await new Promise((resolve) => setTimeout(resolve, 3));
+      }
+      expect((await repo.listSavedLists(fan)).map((l) => l.title)).toEqual(["Third", "Second", "First"]);
+      expect((await repo.listSavedLists(fan))[0].occasionDate).toBe("2030-05-01");
+
+      await repo.deleteList(first.id);
+      await repo.updateList(second.id, { visibility: "private" });
+      expect((await repo.listSavedLists(fan)).map((l) => l.title)).toEqual(["Third"]);
+      expect(await repo.isListSaved(fan, first.id)).toBe(false);
+
+      // A list that becomes visible again shows up again.
+      await repo.updateList(second.id, { visibility: "public" });
+      expect((await repo.listSavedLists(fan)).map((l) => l.title)).toEqual(["Third", "Second"]);
+    });
+
     it("stores tips per month", async () => {
       const month = `2099-${String(Math.floor(Math.random() * 12) + 1).padStart(2, "0")}`;
       await repo.setTip(month, 125);

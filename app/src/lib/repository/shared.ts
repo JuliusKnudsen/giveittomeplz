@@ -3,8 +3,11 @@ import {
   normalizeName,
   type PriceInfo,
   type Profile,
+  type SavedList,
+  type SavedListSummary,
   type Wish,
   type WishCreate,
+  type WishList,
   type WishUpdate,
 } from "../domain";
 
@@ -92,6 +95,32 @@ export function profileMatches(doc: ProfileDoc, normalizedQuery: string): boolea
   // Tokens are single-word prefixes, so only a query without spaces can match them.
   return doc.nameLower.startsWith(normalizedQuery) || doc.tokens.includes(normalizedQuery);
 }
+
+/** Why a list cannot be saved by this user, or null when it can. Private lists look like missing ones. */
+export function saveBlockedReason(list: WishList | null, uid: string): "not_found" | "own_list" | null {
+  if (!list || list.visibility === "private") return "not_found";
+  return list.ownerId === uid ? "own_list" : null;
+}
+
+/** Null when the list is gone or private; otherwise the privacy-safe summary shown to the saver. */
+export function toSavedSummary(
+  saved: SavedList,
+  list: WishList | null,
+  ownerName: string | null,
+  wishCount: number,
+): SavedListSummary | null {
+  if (!list || list.visibility === "private") return null;
+  return {
+    id: list.id,
+    title: list.title,
+    ownerName,
+    occasionDate: list.occasionDate,
+    wishCount,
+    savedAt: saved.savedAt,
+  };
+}
+
+export const bySavedAtDesc = (a: SavedListSummary, b: SavedListSummary) => b.savedAt.localeCompare(a.savedAt);
 
 export const byName = (a: Profile, b: Profile) =>
   normalizeName(a.displayName).localeCompare(normalizeName(b.displayName), "da") || a.id.localeCompare(b.id);

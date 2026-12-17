@@ -3,8 +3,33 @@
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { formatPrice } from "@/lib/format";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
+import type { Translator } from "@/lib/i18n/translate";
 import { useCapabilities } from "@/lib/use-capabilities";
 import { useAuth } from "./auth-provider";
+
+const KNOWN_ERROR_CODES = [
+  "invalid_input",
+  "unauthorized",
+  "not_found",
+  "rate_limited",
+  "too_large",
+  "not_configured",
+  "daily_limit",
+  "search_failed",
+  "unsafe_url",
+  "fetch_failed",
+] as const;
+type KnownErrorCode = (typeof KNOWN_ERROR_CODES)[number];
+
+const isKnownErrorCode = (code: string): code is KnownErrorCode => (KNOWN_ERROR_CODES as readonly string[]).includes(code);
+
+/** Translates an API error by its code; anything unrecognised falls back to the given message. */
+export function apiErrorMessage(t: Translator["t"], error: unknown, fallback: MessageKey = "common.genericError"): string {
+  if (error instanceof ApiError && isKnownErrorCode(error.code)) return t(`lists.error.${error.code}`);
+  return t(fallback);
+}
 
 interface LinkInfo {
   title: string | null;
@@ -14,7 +39,7 @@ interface LinkInfo {
   store: string;
 }
 
-/** "Hent oplysninger fra link": fills title, image and price from the product page. */
+/** Fills title, image and price from the product page. */
 export function LinkLookupButton({
   url,
   onFound,
@@ -22,6 +47,7 @@ export function LinkLookupButton({
   url: string;
   onFound: (info: LinkInfo) => void;
 }) {
+  const { t, locale } = useT();
   const { getToken } = useAuth();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -32,11 +58,11 @@ export function LinkLookupButton({
     try {
       const { info } = await api<{ info: LinkInfo }>("/api/lookup/link", { method: "POST", body: { url }, token: await getToken() });
       onFound(info);
-      if (info.price !== null) setMessage({ kind: "ok", text: `Fandt ${formatPrice(info.price)} hos ${info.store}.` });
-      else if (info.currency) setMessage({ kind: "ok", text: `Prisen står i ${info.currency}, så den er ikke indsat. Skriv den selv.` });
-      else setMessage({ kind: "ok", text: "Hentede titel og billede, men fandt ingen pris på siden." });
+      if (info.price !== null) setMessage({ kind: "ok", text: t("lists.lookup.found", { price: formatPrice(info.price, locale), store: info.store }) });
+      else if (info.currency) setMessage({ kind: "ok", text: t("lists.lookup.otherCurrency", { currency: info.currency }) });
+      else setMessage({ kind: "ok", text: t("lists.lookup.noPrice") });
     } catch (e) {
-      setMessage({ kind: "error", text: e instanceof ApiError ? e.message : "Kunne ikke hente fra linket." });
+      setMessage({ kind: "error", text: apiErrorMessage(t, e, "lists.lookup.failed") });
     } finally {
       setBusy(false);
     }
@@ -45,8 +71,9 @@ export function LinkLookupButton({
   return (
     <div className="space-y-1">
       <button type="button" className="btn-secondary" disabled={busy || !url.trim()} onClick={() => void run()}>
-        {busy ? "Henter…" : "Hent oplysninger fra link"}
+        {busy ? t("lists.lookup.fetching") : t("lists.lookup.fetch")}
       </button>
+
       {message && (
         <p role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-red-700" : "text-stone-600"}`}>
           {message.text}
@@ -81,6 +108,7 @@ export function CheapestPanel({
   url: string;
   onUsePrice: (price: number) => void;
 }) {
+  const { t, rich, locale } = useT();
   const capabilities = useCapabilities();
   const { getToken } = useAuth();
   const [open, setOpen] = useState(false);
@@ -104,7 +132,7 @@ export function CheapestPanel({
         }),
       );
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Prissøgningen mislykkedes.");
+      setError(apiErrorMessage(t, e, "lists.cheapest.failed"));
     } finally {
       setBusy(false);
     }
@@ -113,23 +141,20 @@ export function CheapestPanel({
   return (
     <div className="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
       <button type="button" className="btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-        ✨ Find billigste pris med AI
+        {t("lists.cheapest.open")}
       </button>
 
       {open && (
         <div className="space-y-3 text-sm">
-          <p className="text-stone-600">
-            Søger efter laveste pris i danske webshops med Gemini og Google Søgning. Svaret er et <strong>forslag</strong> og kan
-            være forkert, så tjek altid prisen i butikken. Resultatet gemmes ikke.
-          </p>
+          <p className="text-stone-600">{rich("lists.cheapest.intro", { strong: <strong>{t("lists.cheapest.suggestion")}</strong> })}</p>
           <label className="flex items-start gap-2 text-stone-700">
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-rose-600" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
-            <span>Jeg er mindst 18 år (Googles vilkår for AI-søgning kræver det)</span>
+            <span>{t("lists.cheapest.adult")}</span>
           </label>
           <button type="button" className="btn-primary" disabled={busy || !adult || !title.trim()} onClick={() => void search()}>
-            {busy ? "Søger…" : "Søg efter laveste pris"}
+            {busy ? t("lists.cheapest.searching") : t("lists.cheapest.search")}
           </button>
-          {!title.trim() && <p className="text-stone-500">Skriv først, hvad du ønsker dig.</p>}
+          {!title.trim() && <p className="text-stone-500">{t("lists.cheapest.needTitle")}</p>}
           {error && (
             <p role="alert" className="text-red-700">
               {error}
@@ -139,13 +164,13 @@ export function CheapestPanel({
           {result && (
             <div className="space-y-3">
               {result.offers.length === 0 ? (
-                <p className="text-stone-600">Fandt ingen pålidelige priser. Prøv at gøre navnet mere præcist.</p>
+                <p className="text-stone-600">{t("lists.cheapest.none")}</p>
               ) : (
                 <ul className="space-y-2">
                   {result.offers.map((offer) => (
                     <li key={`${offer.store}-${offer.price}`} className="flex items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white px-3 py-2">
                       <div className="min-w-0">
-                        <div className="font-medium text-stone-900">{formatPrice(offer.price)}</div>
+                        <div className="font-medium text-stone-900">{formatPrice(offer.price, locale)}</div>
                         <div className="truncate text-stone-500">
                           {offer.url ? (
                             <a href={offer.url} target="_blank" rel="noreferrer noopener nofollow" className="underline">
@@ -157,7 +182,7 @@ export function CheapestPanel({
                         </div>
                       </div>
                       <button type="button" className="btn-secondary shrink-0" onClick={() => onUsePrice(offer.price)}>
-                        Brug prisen
+                        {t("lists.cheapest.usePrice")}
                       </button>
                     </li>
                   ))}
@@ -165,7 +190,7 @@ export function CheapestPanel({
               )}
               {result.sources.length > 0 && (
                 <p className="text-xs text-stone-500">
-                  Kilder:{" "}
+                  {t("lists.cheapest.sources")}{" "}
                   {result.sources.map((source, index) => (
                     <span key={source.url}>
                       {index > 0 && ", "}
@@ -179,7 +204,7 @@ export function CheapestPanel({
               {result.searchSuggestionsHtml && (
                 // Google requires its search suggestions to be shown with the results. The sandbox stops the snippet running scripts.
                 <iframe
-                  title="Google-søgeforslag"
+                  title={t("lists.cheapest.suggestionsTitle")}
                   sandbox="allow-popups allow-popups-to-escape-sandbox"
                   srcDoc={result.searchSuggestionsHtml}
                   className="h-20 w-full rounded-lg border border-stone-200 bg-white"

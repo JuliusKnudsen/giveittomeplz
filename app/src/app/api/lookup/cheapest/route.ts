@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { translatorFor } from "@/lib/i18n/server";
 import { authenticate } from "@/lib/server/auth";
 import { json, parseBody, problem, unauthorized } from "@/lib/server/http";
 import { CheapestFailedError, cheapestConfigured, findCheapest } from "@/lib/server/lookup/cheapest";
@@ -19,15 +20,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export async function POST(request: Request) {
   const user = await authenticate(request);
-  if (!user) return unauthorized();
-  if (!cheapestConfigured()) return problem(501, "not_configured", "AI-prissøgning er ikke slået til på denne side.");
+  const { t } = translatorFor(request);
+  if (!user) return unauthorized(request);
+  if (!cheapestConfigured()) return problem(501, "not_configured", t("api.notConfigured"));
 
   const blocked = limited(request, "lookup-cheapest", 10, 60 * 60_000, user.uid);
   if (blocked) return blocked;
   // Searches cost money, so there is also a daily ceiling for the whole site (per server instance).
   const dailyLimit = Number(process.env.GEMINI_DAILY_LIMIT ?? 300) || 300;
   if (!hit("lookup-cheapest-global", dailyLimit, DAY_MS).ok) {
-    return problem(429, "daily_limit", "Dagens AI-søgninger er brugt op. Prøv igen i morgen.");
+    return problem(429, "daily_limit", t("api.dailyLimit"));
   }
 
   const body = await parseBody(request, schema);
@@ -39,7 +41,7 @@ export async function POST(request: Request) {
     response.headers.set("cache-control", "no-store");
     return response;
   } catch (error) {
-    if (error instanceof CheapestFailedError) return problem(502, "search_failed", "Prissøgningen mislykkedes. Prøv igen om lidt.");
+    if (error instanceof CheapestFailedError) return problem(502, "search_failed", t("api.searchFailed"));
     throw error;
   }
 }

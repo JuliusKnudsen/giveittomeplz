@@ -193,5 +193,28 @@ export function toPublicWish(wish: Wish): PublicWish {
   };
 }
 
+/** Most lists one account can bookmark. */
+export const MAX_SAVED_LISTS = 200;
+
+/** A bookmark kept per signed-in user so saved lists follow them across devices. */
+export interface SavedList {
+  listId: string;
+  savedAt: string;
+}
+
+/** What the "Saved lists" view shows. Contains no wishes and no reservation data. */
+export interface SavedListSummary {
+  id: string;
+  title: string;
+  /** Only set when the owner opted in to a profile. */
+  ownerName: string | null;
+  occasionDate: string | null;
+  wishCount: number;
+  savedAt: string;
+}
+
+/** "not_found" also covers private lists, so their existence is not leaked. */
+export type SaveListResult = "ok" | "not_found" | "own_list" | "limit_reached";
+
 export type ReserveResult = "ok" | "not_found" | "already_reserved";
 export type CancelResult = "ok" | "not_found" | "not_reserved" | "forbidden";
