@@ -31,6 +31,8 @@ export function SiteBadge({ check }: { check: SiteCheck }) {
   const titleId = useId();
   const style = LEVEL_STYLE[check.level];
   const level = t(LEVEL_KEY[check.level]);
+  // Only called "AI" when the AI actually wrote the summary; without a Gemini key the check is automatic but not AI.
+  const prefix = t(check.summary ? "trust.badge.prefixAi" : "trust.badge.prefixAuto");
 
   // Facts whose translation does not exist (yet) are hidden rather than shown as a raw key.
   const facts = check.facts.flatMap((fact) => {
@@ -45,14 +47,14 @@ export function SiteBadge({ check }: { check: SiteCheck }) {
       <button
         type="button"
         aria-haspopup="dialog"
-        aria-label={t("trust.badge.label", { level })}
+        aria-label={t("trust.badge.label", { prefix, level })}
         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${style.pill}`}
         onClick={() => dialogRef.current?.showModal()}
       >
         <span aria-hidden="true" className="font-bold">
           {style.icon}
         </span>
-        {level}
+        {prefix} – {level}
       </button>
 
       <dialog
@@ -73,7 +75,7 @@ export function SiteBadge({ check }: { check: SiteCheck }) {
               <span aria-hidden="true" className="font-bold">
                 {style.icon}
               </span>
-              {level}
+              {prefix} – {level}
             </span>
           </div>
 

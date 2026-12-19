@@ -2,10 +2,12 @@ import { defineArea } from "./define";
 
 export const trust = defineArea({
   da: {
-    "level.good": "Ser troværdig ud",
-    "level.caution": "Kunne ikke vurderes sikkert",
-    "level.bad": "Vær ekstra forsigtig",
-    "badge.label": "Butikscheck: {level}. Klik for at læse hele vurderingen.",
+    "level.good": "websted ser troværdigt ud",
+    "level.caution": "websted kunne ikke vurderes sikkert",
+    "level.bad": "vær ekstra forsigtig med websted",
+    "badge.prefixAi": "AI-screening",
+    "badge.prefixAuto": "Automatisk screening",
+    "badge.label": "{prefix}: {level}. Klik for at læse hele vurderingen.",
     "title": "Vurdering af butikken",
     "shop": "Butik: {host}",
     "factsHeading": "Det fandt vi",
@@ -47,10 +49,12 @@ export const trust = defineArea({
     "fact.riskyTld": "Webadressen ender på en billig domæneendelse, som ofte bruges af kortlivede butikker.",
   },
   en: {
-    "level.good": "Looks trustworthy",
-    "level.caution": "Could not be judged reliably",
-    "level.bad": "Be extra careful",
-    "badge.label": "Shop check: {level}. Click to read the full assessment.",
+    "level.good": "site looks trustworthy",
+    "level.caution": "site could not be judged reliably",
+    "level.bad": "be extra careful with this site",
+    "badge.prefixAi": "AI screening",
+    "badge.prefixAuto": "Automatic screening",
+    "badge.label": "{prefix}: {level}. Click to read the full assessment.",
     "title": "Assessment of the shop",
     "shop": "Shop: {host}",
     "factsHeading": "What we found",
