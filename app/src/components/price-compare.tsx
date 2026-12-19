@@ -1,0 +1,206 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { api } from "@/lib/api-client";
+import { formatMoney, formatPrice } from "@/lib/format";
+import { useT } from "@/lib/i18n/client";
+import { bestSaving, compareKey, isAmazonDe, savingVersus, shouldCompare } from "@/lib/price-compare";
+import { lookupTarget } from "@/lib/price-mode";
+import { useCapabilities } from "@/lib/use-capabilities";
+import { useAuth } from "./auth-provider";
+import { apiErrorMessage } from "./price-tools";
+
+interface Offer {
+  store: string;
+  price: number;
+  url: string | null;
+  original: { amount: number; currency: string } | null;
+}
+
+interface CompareResponse {
+  offers: Offer[];
+  searchSuggestionsHtml: string | null;
+  sources: { title: string; url: string }[];
+}
+
+const ADULT_KEY = "giveittomeplz:ai-adult";
+const ADULT_EVENT = "giveittomeplz:ai-adult-changed";
+const COMPARE_DEBOUNCE_MS = 1500;
+
+function subscribe(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(ADULT_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(ADULT_EVENT, callback);
+  };
+}
+
+function readAdult(): boolean {
+  try {
+    return window.localStorage.getItem(ADULT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function confirmAdult() {
+  try {
+    window.localStorage.setItem(ADULT_KEY, "1");
+  } catch {
+    // Without storage the question is simply asked again next time.
+  }
+  window.dispatchEvent(new Event(ADULT_EVENT));
+}
+
+/**
+ * Background price comparison: once a link is entered, AI (Gemini with Google Search) looks for the same product
+ * in other shops, always including amazon.de. Results live only in this component, because Google's terms forbid
+ * storing them. The owner decides whether to copy a cheaper price into the form.
+ */
+export function PriceCompare({
+  title,
+  url,
+  currentPrice,
+  onUsePrice,
+}: {
+  title: string;
+  url: string;
+  currentPrice: number | null;
+  onUsePrice: (price: number) => void;
+}) {
+  const { t, locale } = useT();
+  const capabilities = useCapabilities();
+  const { getToken } = useAuth();
+  const adult = useSyncExternalStore(subscribe, readAdult, () => false);
+  const [state, setState] = useState<{ key: string; busy: boolean; result: CompareResponse | null; error: string | null } | null>(null);
+  const lastKey = useRef<string | null>(null);
+
+  const key = compareKey(title, lookupTarget(url));
+  const enabled = Boolean(capabilities?.cheapest) && adult;
+
+  const run = useCallback(
+    async (searchKey: string) => {
+      lastKey.current = searchKey;
+      setState({ key: searchKey, busy: true, result: null, error: null });
+      try {
+        const result = await api<CompareResponse>("/api/lookup/cheapest", {
+          method: "POST",
+          body: { title, url: lookupTarget(url), confirmAdult: true },
+          token: await getToken(),
+        });
+        // A newer search (the link changed meanwhile) owns the display.
+        if (lastKey.current === searchKey) setState({ key: searchKey, busy: false, result, error: null });
+      } catch (e) {
+        if (lastKey.current === searchKey) setState({ key: searchKey, busy: false, result: null, error: apiErrorMessage(t, e, "lists.cheapest.failed") });
+      }
+    },
+    [title, url, getToken, t],
+  );
+
+  useEffect(() => {
+    if (!enabled || !shouldCompare(key, lastKey.current)) return;
+    const timer = setTimeout(() => void run(key), COMPARE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [enabled, key, run]);
+
+  if (!capabilities?.cheapest || !key) return null;
+
+  if (!adult) {
+    return (
+      <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm text-stone-700">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-rose-600" checked={false} onChange={confirmAdult} />
+        <span>
+          {t("lists.compare.enable")}
+          <span className="block text-xs text-stone-500">{t("lists.compare.enableHint")}</span>
+        </span>
+      </label>
+    );
+  }
+
+  if (!state) return null;
+  if (state.busy) return <p className="text-sm text-stone-500">{t("lists.compare.searching")}</p>;
+  if (state.error) return <p role="alert" className="text-sm text-red-700">{state.error}</p>;
+  const result = state.result;
+  if (!result) return null;
+
+  const amazon = result.offers.find(isAmazonDe);
+  const best = bestSaving(result.offers, currentPrice);
+
+  return (
+    <div className="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm">
+      <p className={`font-medium ${best ? "text-green-800" : "text-stone-800"}`}>
+        {best
+          ? t("lists.compare.cheaper", { saving: formatPrice(best.saving, locale), store: best.offer.store })
+          : result.offers.length > 0
+            ? t("lists.compare.noCheaper")
+            : t("lists.compare.none")}
+      </p>
+
+      {result.offers.length > 0 && (
+        <ul className="space-y-2">
+          {result.offers.map((offer) => {
+            const saving = savingVersus(currentPrice, offer.price);
+            return (
+              <li key={`${offer.store}-${offer.price}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2">
+                <div className="min-w-0 flex-1 basis-44">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-stone-900">
+                    <span>{formatPrice(offer.price, locale)}</span>
+                    {saving !== null && (
+                      <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
+                        {t("lists.compare.saves", { saving: formatPrice(saving, locale) })}
+                      </span>
+                    )}
+                    {offer.original && (
+                      <span className="text-xs font-normal text-stone-500">
+                        {t("lists.compare.original", { amount: formatMoney(offer.original.amount, offer.original.currency, locale, 2) })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="truncate text-stone-500">
+                    {offer.url ? (
+                      <a href={offer.url} target="_blank" rel="noreferrer noopener nofollow" className="underline">
+                        {offer.store}
+                      </a>
+                    ) : (
+                      offer.store
+                    )}
+                  </div>
+                </div>
+                <button type="button" className="btn-secondary shrink-0" onClick={() => onUsePrice(offer.price)}>
+                  {t("lists.compare.use")}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {result.offers.length > 0 && !amazon && <p className="text-xs text-stone-500">{t("lists.compare.noAmazon")}</p>}
+      <p className="text-xs text-stone-500">{t("lists.compare.disclaimer")}</p>
+
+      {result.sources.length > 0 && (
+        <p className="text-xs text-stone-500">
+          {t("lists.cheapest.sources")}{" "}
+          {result.sources.map((source, index) => (
+            <span key={source.url}>
+              {index > 0 && ", "}
+              <a href={source.url} target="_blank" rel="noreferrer noopener nofollow" className="underline">
+                {source.title}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+      {result.searchSuggestionsHtml && (
+        // Google requires its search suggestions to be shown with the results. The sandbox stops the snippet running scripts.
+        <iframe
+          title={t("lists.cheapest.suggestionsTitle")}
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
+          srcDoc={result.searchSuggestionsHtml}
+          className="h-20 w-full rounded-lg border border-stone-200 bg-white"
+        />
+      )}
+    </div>
+  );
+}

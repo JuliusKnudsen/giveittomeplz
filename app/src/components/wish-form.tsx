@@ -19,7 +19,8 @@ import {
 } from "@/lib/price-mode";
 import { useAuth } from "./auth-provider";
 import { PriceSourceNote } from "./price-label";
-import { apiErrorMessage, CheapestPanel, type LinkInfo } from "./price-tools";
+import { apiErrorMessage, type LinkInfo } from "./price-tools";
+import { PriceCompare } from "./price-compare";
 import { SiteBadge } from "./site-badge";
 
 export interface WishFormValues {
@@ -286,9 +287,10 @@ export function WishForm({
         <input id="wish-note" className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("lists.wish.notePlaceholder")} />
       </div>
       <div className="space-y-3 sm:col-span-2">
-        <CheapestPanel
+        <PriceCompare
           title={title}
           url={url}
+          currentPrice={price === "" ? null : Number(price)}
           onUsePrice={(value) => {
             setPrice(String(value));
             // A price you chose yourself should not be overwritten by an automatic lookup.

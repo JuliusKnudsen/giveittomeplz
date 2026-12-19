@@ -132,9 +132,9 @@ describe("POST /api/lookup/cheapest", () => {
     process.env.GEMINI_API_KEY = "k";
     mocks.findCheapest.mockResolvedValue({ offers: [], searchSuggestionsHtml: null, sources: [] });
     const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) statuses.push((await cheapestRoute.POST(req("POST", body, alice))).status);
-    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
-    expect(statuses[10]).toBe(429);
+    for (let i = 0; i < 41; i++) statuses.push((await cheapestRoute.POST(req("POST", body, alice))).status);
+    expect(statuses.slice(0, 40).every((s) => s === 200)).toBe(true);
+    expect(statuses[40]).toBe(429);
 
     resetRateLimits();
     process.env.GEMINI_DAILY_LIMIT = "2";

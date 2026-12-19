@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { amazonSearchUrl, buildPrompt, CheapestFailedError, CheapestNotConfiguredError, findCheapest, parseCheapest } from "./cheapest";
+import { buildPrompt, CheapestFailedError, CheapestNotConfiguredError, findCheapest, parseCheapest } from "./cheapest";
 
 const response = (text: string, extra: object[] = []) => ({
   steps: [
@@ -112,10 +112,6 @@ describe("buildPrompt", () => {
     const prompt = buildPrompt("GTA 6 PS5", null);
     expect(prompt).toContain("ALTID amazon.de");
     expect(prompt).toContain("price i DKK");
-  });
-
-  it("builds an Amazon.de search link from a flattened title", () => {
-    expect(amazonSearchUrl('GTA 6 "PS5"\n& more')).toBe("https://www.amazon.de/s?k=GTA%206%20PS5%20%26%20more");
   });
 
   it("flattens user text so it cannot break out of the product field", () => {

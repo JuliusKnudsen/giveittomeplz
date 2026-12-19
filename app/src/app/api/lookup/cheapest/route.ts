@@ -2,7 +2,7 @@ import { z } from "zod";
 import { translatorFor } from "@/lib/i18n/server";
 import { authenticate } from "@/lib/server/auth";
 import { json, parseBody, problem, unauthorized } from "@/lib/server/http";
-import { amazonSearchUrl, CheapestFailedError, cheapestConfigured, findCheapest } from "@/lib/server/lookup/cheapest";
+import { CheapestFailedError, cheapestConfigured, findCheapest } from "@/lib/server/lookup/cheapest";
 import { hit, limited } from "@/lib/server/rate-limit";
 
 const schema = z.object({
@@ -24,7 +24,8 @@ export async function POST(request: Request) {
   if (!user) return unauthorized(request);
   if (!cheapestConfigured()) return problem(501, "not_configured", t("api.notConfigured"));
 
-  const blocked = limited(request, "lookup-cheapest", 10, 60 * 60_000, user.uid);
+  // The form searches by itself once a link is entered, so the hourly allowance is generous; the daily ceiling guards the bill.
+  const blocked = limited(request, "lookup-cheapest", 40, 60 * 60_000, user.uid);
   if (blocked) return blocked;
   // Searches cost money, so there is also a daily ceiling for the whole site (per server instance).
   const dailyLimit = Number(process.env.GEMINI_DAILY_LIMIT ?? 300) || 300;
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
 
   try {
     const result = await findCheapest({ title: body.data.title, productUrl: body.data.url || null });
-    const response = json({ ...result, amazonSearchUrl: amazonSearchUrl(body.data.title) });
+    const response = json(result);
     response.headers.set("cache-control", "no-store");
     return response;
   } catch (error) {

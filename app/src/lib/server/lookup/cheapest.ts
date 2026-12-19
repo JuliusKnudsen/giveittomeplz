@@ -25,7 +25,8 @@ const DEFAULT_MODEL = "gemini-4-hydrogen";
 
 export const cheapestConfigured = () => Boolean(process.env.GEMINI_API_KEY);
 
-const isAmazonDe = (offer: { store: string; url: string | null }) => /amazon\.de/i.test(offer.url ?? "") || /^amazon\.de$/i.test(offer.store.trim());
+const isAmazonDe = (offer: { store: string; url: string | null }) =>
+  /^https?:\/\/([a-z0-9-]+\.)*amazon\.de(\/|$)/i.test(offer.url ?? "") || /^amazon\.de$/i.test(offer.store.trim());
 
 const offerSchema = z.object({
   store: z.string().trim().min(1).max(60),
@@ -54,11 +55,6 @@ const offerSchema = z.object({
 /** Product names come from users, so they are flattened and clipped before going into a prompt. */
 function clean(text: string, max: number) {
   return text.replace(/[\r\n"`]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-}
-
-/** A plain search link, so Amazon.de is always one click away even when the AI finds nothing there. */
-export function amazonSearchUrl(title: string): string {
-  return `https://www.amazon.de/s?k=${encodeURIComponent(clean(title, 150))}`;
 }
 
 export function buildPrompt(title: string, productUrl: string | null): string {
