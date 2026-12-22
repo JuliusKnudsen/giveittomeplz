@@ -13,10 +13,18 @@ export function savingVersus(currentPrice: number | null, offerPrice: number): n
   return saving >= 1 ? saving : null;
 }
 
-/** The cheapest offer that beats the current price, if any. */
+/** An offer far below the current price is more likely a different product, edition or a misread than a real bargain. */
+export const SUSPICIOUS_RATIO = 0.6;
+
+export function suspiciouslyLow(currentPrice: number | null, offerPrice: number): boolean {
+  return currentPrice !== null && Number.isFinite(currentPrice) && currentPrice > 0 && offerPrice < currentPrice * SUSPICIOUS_RATIO;
+}
+
+/** The cheapest offer that beats the current price, if any. Suspiciously low offers are never headlined as savings. */
 export function bestSaving<T extends ComparableOffer>(offers: T[], currentPrice: number | null): { offer: T; saving: number } | null {
   let best: { offer: T; saving: number } | null = null;
   for (const offer of offers) {
+    if (suspiciouslyLow(currentPrice, offer.price)) continue;
     const saving = savingVersus(currentPrice, offer.price);
     if (saving !== null && (!best || saving > best.saving)) best = { offer, saving };
   }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { api } from "@/lib/api-client";
 import { formatMoney, formatPrice } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
-import { bestSaving, compareKey, isAmazonDe, savingVersus, shouldCompare } from "@/lib/price-compare";
+import { bestSaving, compareKey, isAmazonDe, savingVersus, shouldCompare, suspiciouslyLow } from "@/lib/price-compare";
 import { lookupTarget } from "@/lib/price-mode";
 import { useCapabilities } from "@/lib/use-capabilities";
 import { useAuth } from "./auth-provider";
@@ -15,6 +15,10 @@ interface Offer {
   price: number;
   url: string | null;
   original: { amount: number; currency: string } | null;
+  shipping: "free" | "included" | "extra" | "unknown";
+  shippingCost: number | null;
+  seenOn: string | null;
+  verifyUrl: string | null;
 }
 
 interface CompareResponse {
@@ -146,16 +150,31 @@ export function PriceCompare({
                 <div className="min-w-0 flex-1 basis-44">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-stone-900">
                     <span>{formatPrice(offer.price, locale)}</span>
-                    {saving !== null && (
+                    {saving !== null && !suspiciouslyLow(currentPrice, offer.price) && (
                       <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
                         {t("lists.compare.saves", { saving: formatPrice(saving, locale) })}
                       </span>
+                    )}
+                    {suspiciouslyLow(currentPrice, offer.price) && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">{t("lists.compare.suspicious")}</span>
                     )}
                     {offer.original && (
                       <span className="text-xs font-normal text-stone-500">
                         {t("lists.compare.original", { amount: formatMoney(offer.original.amount, offer.original.currency, locale, 2) })}
                       </span>
                     )}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 ${
+                        offer.shipping === "unknown" ? "border-stone-200 text-stone-500" : "border-sky-200 bg-sky-50 text-sky-800"
+                      }`}
+                    >
+                      {offer.shipping === "extra" && offer.shippingCost !== null
+                        ? t("lists.compare.shipExtraCost", { cost: formatPrice(offer.shippingCost, locale) })
+                        : t(`lists.compare.ship.${offer.shipping}`)}
+                    </span>
+                    {offer.seenOn && <span className="text-stone-500">{t("lists.compare.seenOn", { site: offer.seenOn })}</span>}
                   </div>
                   <div className="truncate text-stone-500">
                     {offer.url ? (
@@ -164,6 +183,14 @@ export function PriceCompare({
                       </a>
                     ) : (
                       offer.store
+                    )}
+                    {offer.verifyUrl && (
+                      <>
+                        {" · "}
+                        <a href={offer.verifyUrl} target="_blank" rel="noreferrer noopener nofollow" className="font-medium text-rose-700 underline">
+                          {t("lists.compare.openAmazon")}
+                        </a>
+                      </>
                     )}
                   </div>
                 </div>

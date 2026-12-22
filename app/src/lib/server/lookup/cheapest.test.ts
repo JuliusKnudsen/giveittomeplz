@@ -45,7 +45,7 @@ describe("parseCheapest", () => {
 
   it("copes with code fences and prose around the JSON", () => {
     const text = 'Her er resultatet:\n```json\n{"offers":[{"store":"Power","price":1999}]}\n```';
-    expect(parseCheapest(response(text)).offers).toEqual([{ store: "Power", price: 1999, url: null, original: null }]);
+    expect(parseCheapest(response(text)).offers).toEqual([{ store: "Power", price: 1999, url: null, original: null, shipping: "unknown", shippingCost: null, seenOn: null, verifyUrl: null }]);
   });
 
   it("drops invalid offers and unsafe urls instead of failing", () => {
@@ -63,7 +63,7 @@ describe("parseCheapest", () => {
         }),
       ),
     );
-    expect(result.offers).toEqual([{ store: "Evil", price: 500, url: null, original: null }]);
+    expect(result.offers).toEqual([{ store: "Evil", price: 500, url: null, original: null, shipping: "unknown", shippingCost: null, seenOn: null, verifyUrl: null }]);
   });
 
   it("keeps the amount a shop lists in another currency, e.g. amazon.de in EUR", () => {
@@ -81,6 +81,29 @@ describe("parseCheapest", () => {
     expect(result.offers.find((o) => o.store === "Amazon.de")?.original).toEqual({ amount: 74.99, currency: "EUR" });
     expect(result.offers.find((o) => o.store === "Power")?.original).toBeNull();
     expect(result.offers.find((o) => o.store === "Odd")).toBeUndefined();
+  });
+
+  it("reads shipping and where the price was seen, and never trusts values it does not recognise", () => {
+    const result = parseCheapest(
+      response(
+        JSON.stringify({
+          offers: [
+            { store: "A", price: 100, shipping: "free", seenOn: "Pricerunner.dk" },
+            { store: "B", price: 200, shipping: "extra", shippingCost: 49, seenOn: "idealo.de" },
+            { store: "C", price: 300, shipping: "included", shippingCost: 49 },
+            { store: "D", price: 400, shipping: "maybe", shippingCost: "lots", seenOn: "not a domain!" },
+            { store: "E", price: 500 },
+          ],
+        }),
+      ),
+    );
+    const byStore = Object.fromEntries(result.offers.map((o) => [o.store, o]));
+    expect(byStore.A).toMatchObject({ shipping: "free", seenOn: "pricerunner.dk", shippingCost: null });
+    expect(byStore.B).toMatchObject({ shipping: "extra", shippingCost: 49, seenOn: "idealo.de" });
+    // A delivery cost only counts when it is said to come on top.
+    expect(byStore.C).toMatchObject({ shipping: "included", shippingCost: null });
+    expect(byStore.D).toMatchObject({ shipping: "unknown", shippingCost: null, seenOn: null });
+    expect(byStore.E).toMatchObject({ shipping: "unknown", shippingCost: null, seenOn: null, verifyUrl: null });
   });
 
   it("keeps amazon.de in the list even when it is not among the five cheapest", () => {
@@ -108,9 +131,11 @@ describe("parseCheapest", () => {
 });
 
 describe("buildPrompt", () => {
-  it("asks for DKK prices from Danish shops, and has a separate prompt aimed only at amazon.de", () => {
+  it("asks for DKK prices from Danish shops via pricerunner.dk, and has a separate prompt aimed only at amazon.de", () => {
     const shops = buildPrompt("GTA 6 PS5", null);
     expect(shops).toContain("price i DKK");
+    expect(shops).toContain("pricerunner.dk");
+    expect(shops).toContain("shipping");
     expect(shops).not.toContain("site:amazon.de");
     const amazon = buildPrompt("GTA 6 PS5", null, "amazon");
     expect(amazon).toContain("hos amazon.de, så den kan sammenlignes");
@@ -153,6 +178,9 @@ describe("findCheapest", () => {
     const result = await findCheapest({ title: "Thing", productUrl: "https://shop.dk/p" }, fetchMock as unknown as typeof fetch);
     expect(result.offers.map((o) => o.store)).toEqual(["Amazon.de", "A"]);
     expect(result.offers[0].original).toEqual({ amount: 73.5, currency: "EUR" });
+    // Amazon offers always carry a direct Amazon.de search link, whatever page the price came from.
+    expect(result.offers[0].verifyUrl).toBe("https://www.amazon.de/s?k=Thing");
+    expect(result.offers[1].verifyUrl).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { headers: Record<string, string>; body: string }];

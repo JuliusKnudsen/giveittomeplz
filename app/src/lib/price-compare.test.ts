@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestSaving, compareKey, isAmazonDe, savingVersus, shouldCompare } from "./price-compare";
+import { bestSaving, compareKey, isAmazonDe, savingVersus, shouldCompare, suspiciouslyLow } from "./price-compare";
 
 describe("price comparison helpers", () => {
   it("measures savings in whole kroner and ignores non-savings", () => {
@@ -19,6 +19,18 @@ describe("price comparison helpers", () => {
     ];
     expect(bestSaving(offers, 599)?.offer.store).toBe("Amazon.de");
     expect(bestSaving(offers, 100)).toBeNull();
+  });
+
+  it("never headlines a suspiciously low offer as a saving", () => {
+    expect(suspiciouslyLow(599, 433)).toBe(true);
+    expect(suspiciouslyLow(599, 540)).toBe(false);
+    expect(suspiciouslyLow(null, 1)).toBe(false);
+    const offers = [
+      { store: "Elgiganten", price: 433, url: null },
+      { store: "Amazon.de", price: 589, url: null },
+    ];
+    expect(bestSaving(offers, 599)?.offer.store).toBe("Amazon.de");
+    expect(bestSaving([offers[0]], 599)).toBeNull();
   });
 
   it("recognises amazon.de by shop name or link, not look-alikes", () => {

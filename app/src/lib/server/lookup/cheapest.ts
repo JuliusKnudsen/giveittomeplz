@@ -3,6 +3,8 @@ import { z } from "zod";
 export class CheapestNotConfiguredError extends Error {}
 export class CheapestFailedError extends Error {}
 
+export type Shipping = "free" | "included" | "extra" | "unknown";
+
 export interface Offer {
   store: string;
   /** Price in DKK including VAT. For shops that list another currency this is the converted amount. */
@@ -10,6 +12,14 @@ export interface Offer {
   url: string | null;
   /** The amount as the shop lists it, when that is not DKK (e.g. amazon.de in EUR). */
   original: { amount: number; currency: string } | null;
+  /** Whether the price covers delivery to Denmark. "unknown" whenever the page did not say. */
+  shipping: Shipping;
+  /** Delivery cost in DKK when shipping is "extra" and the amount is known. */
+  shippingCost: number | null;
+  /** Site where the price was actually seen when that is not the shop itself, e.g. "idealo.de" or "pricerunner.dk". */
+  seenOn: string | null;
+  /** A plain Amazon.de search link for Amazon offers, so the price can be checked at the source. */
+  verifyUrl: string | null;
 }
 
 export interface CheapestResult {
@@ -53,7 +63,22 @@ const offerSchema = z.object({
     .trim()
     .regex(/^[A-Za-z]{3}$/)
     .nullish(),
+  // Anything the model gets wrong or leaves out must degrade to "unknown", never reject the whole offer.
+  shipping: z.enum(["free", "included", "extra", "unknown"]).catch("unknown").default("unknown"),
+  shippingCost: z.number().finite().gt(0).lt(10_000).nullish().catch(null),
+  seenOn: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/)
+    .nullish()
+    .catch(null),
 });
+
+/** A plain Amazon.de search link for a product title. */
+export function amazonSearchUrl(title: string): string {
+  return `https://www.amazon.de/s?k=${encodeURIComponent(clean(title, 150))}`;
+}
 
 /** Product names come from users, so they are flattened and clipped before going into a prompt. */
 function clean(text: string, max: number) {
@@ -63,7 +88,12 @@ function clean(text: string, max: number) {
 export type SearchFocus = "shops" | "amazon";
 
 const JSON_FORMAT =
-  'Svar KUN med JSON uden forklaring og uden kodeblok, i dette format: {"offers":[{"store":"butiksnavn","price":1234.5,"url":"https://...","originalAmount":null,"originalCurrency":null}]}';
+  'Svar KUN med JSON uden forklaring og uden kodeblok, i dette format: {"offers":[{"store":"butiksnavn","price":1234.5,"url":"https://...","originalAmount":null,"originalCurrency":null,"shipping":"unknown","shippingCost":null,"seenOn":null}]}';
+
+const SHIPPING_RULES = [
+  "shipping angiver om prisen dækker levering til Danmark: 'free' = gratis fragt, 'included' = prisen er allerede inkl. fragt, 'extra' = fragt kommer oveni (angiv da shippingCost i DKK, hvis beløbet fremgår), 'unknown' = det fremgår ikke. Gæt aldrig: brug 'unknown', hvis du ikke har set det.",
+  "seenOn er domænet, hvor du faktisk så prisen (fx pricerunner.dk eller idealo.de), hvis prisen ikke blev læst direkte på butikkens egen side. Er den læst på butikkens egen side, er seenOn null.",
+];
 
 export function buildPrompt(title: string, productUrl: string | null, focus: SearchFocus = "shops"): string {
   const product = [
@@ -79,6 +109,7 @@ export function buildPrompt(title: string, productUrl: string | null, focus: Sea
       "Søg efter produktet hos amazon.de med almindelige søgninger (fx produktnavnet + 'amazon.de' eller 'amazon.de preis kaufen') og lav højst 3 websøgninger. Brug ikke site:-operatoren.",
       "Find produktet hos amazon.de. Hvis søgeresultaterne viser amazon.de-prisen (eller en tydelig pris for amazon.de på en tysk prissammenligningsside som idealo.de), så brug den. Giv ét tilbud med store 'Amazon.de' og linket til amazon.de-produktsiden. Kun tilbehør, brugte varer eller et andet produkt skal udelades.",
       "Angiv price i DKK inkl. moms: omregn fra EUR med dagens kurs, og angiv originalAmount (beløbet i EUR) og originalCurrency (EUR).",
+      ...SHIPPING_RULES,
       JSON_FORMAT,
       'Svar kun {"offers":[]}, hvis du slet ikke kan finde en pris for produktet hos amazon.de.',
     ].join("\n");
@@ -87,9 +118,10 @@ export function buildPrompt(title: string, productUrl: string | null, focus: Sea
   return [
     "Du hjælper med at finde den laveste pris på et produkt i danske webshops, som sender til Danmark.",
     ...product,
-    "Søg på nettet efter aktuelle priser fra danske webshops. Vær hurtig: brug højst 3 websøgninger i alt, og svar så.",
-    "Find op til 4 af de laveste priser fra forskellige butikker, kun for præcis dette produkt og ikke tilbehør eller brugte varer. Priserne skal være inkl. moms og, hvis det fremgår, inkl. levering til Danmark.",
+    "Søg på nettet efter aktuelle priser fra danske webshops, og brug bl.a. prissammenligningssiden pricerunner.dk til at finde de laveste priser. Vær hurtig: brug højst 3 websøgninger i alt, og svar så.",
+    "Find op til 4 af de laveste priser fra forskellige butikker, kun for præcis dette produkt og ikke tilbehør eller brugte varer. Priserne skal være inkl. moms.",
     "Angiv altid price i DKK. Hvis butikken viser en anden valuta, så omregn til DKK med dagens kurs og angiv også originalAmount og originalCurrency.",
+    ...SHIPPING_RULES,
     JSON_FORMAT,
     'Hvis du ikke kan finde pålidelige priser, svar {"offers":[]}.',
   ].join("\n");
@@ -143,9 +175,16 @@ export function parseCheapest(response: unknown): CheapestResult {
     for (const candidate of parsed.data.offers) {
       const offer = offerSchema.safeParse(candidate);
       if (!offer.success) continue;
-      const { originalAmount, originalCurrency, ...rest } = offer.data;
+      const { originalAmount, originalCurrency, shippingCost, seenOn, ...rest } = offer.data;
       const foreign = originalAmount && originalCurrency && originalCurrency.toUpperCase() !== "DKK";
-      offers.push({ ...rest, original: foreign ? { amount: originalAmount, currency: originalCurrency.toUpperCase() } : null });
+      offers.push({
+        ...rest,
+        original: foreign ? { amount: originalAmount, currency: originalCurrency.toUpperCase() } : null,
+        // A delivery cost only means something when the answer says it comes on top.
+        shippingCost: rest.shipping === "extra" ? (shippingCost ?? null) : null,
+        seenOn: seenOn ?? null,
+        verifyUrl: null,
+      });
     }
   }
   offers.sort((a, b) => a.price - b.price);
@@ -222,10 +261,13 @@ export async function findCheapest(
   const amazonOffer = unique.find(isAmazonDe);
   if (amazonOffer && !shown.includes(amazonOffer)) shown = [...shown.slice(0, 4), amazonOffer];
 
+  // Amazon prices are sometimes read off a comparison site, so every Amazon offer also gets a direct Amazon.de search link.
+  const withLinks = shown.map((offer) => (isAmazonDe(offer) ? { ...offer, verifyUrl: amazonSearchUrl(input.title) } : offer));
+
   const suggestions = parts.flatMap((part) => (part.searchSuggestionsHtml ? [part.searchSuggestionsHtml] : []));
   const sources = new Map(parts.flatMap((part) => part.sources.map((source) => [source.url, source.title] as const)));
   return {
-    offers: shown,
+    offers: withLinks,
     // Google requires its suggestions widget next to the results, so every widget that came back is kept.
     searchSuggestionsHtml: suggestions.length > 0 ? suggestions.join("") : null,
     sources: [...sources].slice(0, 8).map(([url, title]) => ({ url, title })),
