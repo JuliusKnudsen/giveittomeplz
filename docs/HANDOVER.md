@@ -207,6 +207,8 @@ Privacy rules (enforced in code, covered by tests):
 List editor has two tabs: **Wishes** and **List settings** (with a separate red danger zone for deleting the list). Share by link or QR code.
 
 **Automatic prices.** Paste a product link and the server reads title, image and price from the page (JSON-LD, Open Graph meta tags).
+
+**Prices stay fresh by themselves.** When anyone opens a public list, automatic prices (source `link` or `ai`, wish in auto mode) older than 24 hours are re-read from the shop in the background, and the page refreshes if something changed. A price the owner typed is never touched. Safety limits: at most 8 wishes per call, one refresh at a time per list, per-caller and per-list rate limits, a 6-hour pause after a failed attempt, a sanity band (a new price under 0.3x or over 3x the old one is ignored), and AI is used only when the price was found by AI originally. See `lib/price-refresh.ts`, `lib/server/lookup/refresh.ts` and `POST /api/lists/[id]/refresh-prices`. The owner can still force a refresh with the "Opdatér pris" button. There is no scheduled (cron) refresh: lists nobody opens are not refreshed.
 - The price shown is the price **including VAT (moms)**. Prices marked ex-VAT, or an unlabelled amount exactly 1/1.25 of another, are ignored (this fixed a real bug: 479.20 instead of 599).
 - A price the owner types **always wins** (veto). The UI shows beneath the price where it came from: manual, fetched from the link, or AI-read.
 - `priceInfo.source` is `manual | link | ai`. `ai` means Gemini (no tools) picked the price out of page text we fetched; accepted only if that number appears in the text.
@@ -330,7 +332,7 @@ Every user-visible string goes through `src/lib/i18n`. Never hardcode UI text.
 - Restrict the browser API key to the domain; set up the BigQuery billing export for the funding bar (`BILLING_EXPORT_TABLE`).
 
 **Not built yet**
-- Account deletion from the UI; Open Graph preview images; Playwright end-to-end tests; scheduled background price refresh; gift-idea suggestions (AI, server-side).
+- Account deletion from the UI; Open Graph preview images; Playwright end-to-end tests; a scheduled (cron) price refresh for lists nobody opens (refresh-on-view exists); gift-idea suggestions (AI, server-side).
 - Optional sign-in with Microsoft/GitHub (enable in Firebase, add to `NEXT_PUBLIC_AUTH_PROVIDERS`); TOTP MFA (needs Identity Platform).
 - Design pass (the UI is warm off-white with one rose accent; ideas: a mock list card on the home page, a proper icon set instead of emoji, tinted sections, skeleton loaders, dark mode).
 - "Delete list" inside the editor still uses the browser's `window.confirm`; it could use the nicer `ConfirmDialog` from the dashboard.

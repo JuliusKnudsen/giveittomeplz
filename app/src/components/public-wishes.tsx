@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WishImage } from "@/components/wish-image";
 import { useAuth } from "@/components/auth-provider";
 import { StarBadge } from "@/components/star-badge";
@@ -11,6 +11,7 @@ import { SiteBadge } from "@/components/site-badge";
 import { api, ApiError } from "@/lib/api-client";
 import type { PublicWish } from "@/lib/domain";
 import { useT } from "@/lib/i18n/client";
+import { isPriceStale } from "@/lib/price-refresh";
 import { removeReservationToken, saveReservationToken, useReservationTokens } from "@/lib/reservation-store";
 
 function WishCard({
@@ -143,8 +144,26 @@ function WishCard({
 
 export function PublicWishes({ listId, ownerId, wishes }: { listId: string; ownerId: string; wishes: PublicWish[] }) {
   const { t } = useT();
+  const router = useRouter();
   const { user, loading } = useAuth();
   const tokens = useReservationTokens(listId);
+  const priceCheckStarted = useRef(false);
+
+  // Automatic prices older than a day are re-read from the shops in the background, once per visit. The page only
+  // refreshes if something actually changed, so visitors never wait for it.
+  useEffect(() => {
+    if (priceCheckStarted.current) return;
+    const now = Date.now();
+    if (!wishes.some((wish) => isPriceStale(wish, now))) return;
+    priceCheckStarted.current = true;
+    api<{ updated: number }>(`/api/lists/${listId}/refresh-prices`, { method: "POST" })
+      .then((result) => {
+        if (result.updated > 0) router.refresh();
+      })
+      .catch(() => {
+        // The saved prices stay as they are; nothing to tell the visitor.
+      });
+  }, [wishes, listId, router]);
 
   // The owner must not see who reserved what, so their view is read-only and carries no reservation state.
   const isOwner = user?.uid === ownerId;

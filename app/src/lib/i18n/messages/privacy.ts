@@ -50,7 +50,7 @@ export const privacy = defineArea({
     "links.pagePrice":
       "Hvis en produktside ikke selv oplyser en pris, og AI er slået til på siden, sendes sidens synlige tekst til Googles Gemini-tjeneste for at aflæse prisen (uden Google Søgning og uden oplysninger om dig). En pris, du selv skriver, går altid forud; automatiske priser er mærket som fra linket eller aflæst af AI.",
     "links.site":
-      "Når du gemmer et ønske med et link, tjekker vores server automatisk butikken bag linket: den læser produktsiden for fx kontaktoplysninger og handelsbetingelser og slår domænets registreringsdato op hos den offentlige RDAP-tjeneste (rdap.org), eller for .dk-domæner hos Punktum dk's offentlige whois. Kun butikkens domænenavn sendes dertil, ingen oplysninger om dig.",
+      "Når du gemmer et ønske med et link, tjekker vores server automatisk butikken bag linket: den læser produktsiden for fx kontaktoplysninger og handelsbetingelser og slår domænets registreringsdato op hos den offentlige RDAP-tjeneste (rdap.org), eller for .dk-domæner hos Punktum dk's offentlige whois. Kun butikkens domænenavn sendes dertil, ingen oplysninger om dig. Automatiske priser opdateres højst én gang i døgnet, når nogen åbner listen: vores server læser da prisen igen fra butikkens side. Den besøgende kontakter ikke butikken, og der sendes ingen oplysninger om besøgende.",
     "links.siteAi":
       "Hvis AI er slået til på siden, sendes listen over fund om butikken (fx domænets alder og om der er kontaktoplysninger, men ingen personoplysninger) til Googles Gemini-tjeneste, som formulerer en kort vurdering. Det sker uden Google Søgning.",
     "links.siteResult":
@@ -155,7 +155,7 @@ export const privacy = defineArea({
     "links.pagePrice":
       "If a product page does not state a price itself and AI is switched on for the site, the page's visible text is sent to Google's Gemini service to read the price (without Google Search and without any information about you). A price you type yourself always takes precedence; automatic prices are labelled as coming from the link or read by AI.",
     "links.site":
-      "When you save a wish with a link, our server automatically checks the shop behind the link: it reads the product page for things like contact details and terms of sale, and looks up the domain's registration date at the public RDAP service (rdap.org), or for .dk domains at Punktum dk's public whois. Only the shop's domain name is sent there, no information about you.",
+      "When you save a wish with a link, our server automatically checks the shop behind the link: it reads the product page for things like contact details and terms of sale, and looks up the domain's registration date at the public RDAP service (rdap.org), or for .dk domains at Punktum dk's public whois. Only the shop's domain name is sent there, no information about you. Automatic prices are refreshed at most once a day, when someone opens the list: our server then reads the price again from the shop's page. The visitor does not contact the shop, and no information about visitors is sent.",
     "links.siteAi":
       "If AI is switched on for the site, the list of findings about the shop (for example the domain's age and whether contact details exist, but no personal data) is sent to Google's Gemini service, which words a short assessment. This is done without Google Search.",
     "links.siteResult":
