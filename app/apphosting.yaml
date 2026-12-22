@@ -63,9 +63,9 @@ env:
       - RUNTIME
 
   # Optional features. Secrets must live in Secret Manager (firebase apphosting:secrets:set NAME).
-  # - variable: GEMINI_API_KEY
-  #   secret: GEMINI_API_KEY
-  #   availability: [RUNTIME]
+  - variable: GEMINI_API_KEY
+    secret: GEMINI_API_KEY
+    availability: [RUNTIME]
   # - variable: BILLING_EXPORT_TABLE
   #   value: project.dataset.gcp_billing_export_v1_XXXXXX
   # - variable: ADMIN_UIDS
