@@ -24,6 +24,7 @@ describe("price comparison helpers", () => {
   it("never headlines a suspiciously low offer as a saving", () => {
     expect(suspiciouslyLow(599, 433)).toBe(true);
     expect(suspiciouslyLow(599, 540)).toBe(false);
+    expect(suspiciouslyLow(599, 589)).toBe(false);
     expect(suspiciouslyLow(null, 1)).toBe(false);
     const offers = [
       { store: "Elgiganten", price: 433, url: null },

@@ -14,7 +14,7 @@ export function savingVersus(currentPrice: number | null, offerPrice: number): n
 }
 
 /** An offer far below the current price is more likely a different product, edition or a misread than a real bargain. */
-export const SUSPICIOUS_RATIO = 0.6;
+export const SUSPICIOUS_RATIO = 0.8;
 
 export function suspiciouslyLow(currentPrice: number | null, offerPrice: number): boolean {
   return currentPrice !== null && Number.isFinite(currentPrice) && currentPrice > 0 && offerPrice < currentPrice * SUSPICIOUS_RATIO;
