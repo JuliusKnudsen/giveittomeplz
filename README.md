@@ -2,6 +2,8 @@
 
 An open-source, ad-free wishlist app. Only list creators need an account; visitors can reserve items anonymously. See [docs/onskeskyen-analysis.md](docs/onskeskyen-analysis.md) for the background.
 
+**Taking over the project (developer or AI assistant)? Start with [docs/HANDOVER.md](docs/HANDOVER.md).**
+
 ## Features
 - Creators sign in (Firebase Auth), create lists and add wishes (title, link, image, price, note).
 - Prices can be filled in automatically from a product link (a price typed by the owner always wins; automatic ones are labelled as from the link or read by AI), and wishes with a link get an automatic, non-binding shop check shown as a traffic light.

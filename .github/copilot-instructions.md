@@ -1,5 +1,7 @@
 # Project Goal
 
+> New to this project? Read [docs/HANDOVER.md](../docs/HANDOVER.md) first: accounts, hosting, domain, secrets, MCP servers, workflow, gotchas and open items.
+
 Build a clean, ad-free wishlist web app (for birthdays, etc.) as an alternative to the Danish site "Ønskeskyen", which is cluttered with paid commercial link placement (highest payer shown on top) and forces users to create a profile.
 
 Core requirements:
@@ -34,7 +36,7 @@ Direction:
 
 # Status
 
-Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests, login (Google/Microsoft/GitHub/email, TOTP MFA), people search + public profiles, star tag, link price lookup (SSRF-safe), optional Gemini cheapest-price search, rate limiting, support page and funding bar, privacy page, MIT license, CI workflow, `apphosting.yaml`, Danish/English language switch (flag buttons, `locale` cookie, typed messages in `src/lib/i18n`), saved lists for signed-in users (`users/{uid}/savedLists/{listId}`), automatic prices from links, shop trust check, home-page particle effect, Firebase MCP config (`.vscode/mcp.json`).
+Done: domain model, repository (memory + Firestore), API routes, creator dashboard, public list page with anonymous reservations, QR/link sharing, Dockerfile, tests, login (Google/Microsoft/GitHub/email, TOTP MFA), people search + public profiles, star tag, link price lookup (SSRF-safe), optional Gemini cheapest-price search, rate limiting, support page and funding bar, privacy page, MIT license, CI workflow, `apphosting.yaml`, Danish/English language switch (flag buttons, `locale` cookie, typed messages in `src/lib/i18n`), saved lists for signed-in users (`users/{uid}/savedLists/{listId}`), automatic prices from links (VAT-aware), shop trust check, background AI price comparison incl. Amazon.de (two parallel grounded searches, interactive only), list editor tabs, bulk list deletion with confirmation, home-page particle effect, Gemini key as an App Hosting secret, Firebase MCP config (`.vscode/mcp.json`).
 Domain: giveittomeplz.dk (registered at one.com), live on Firebase App Hosting with HTTPS and Google sign-in. Firebase project: `giveittomeplz` (Firestore `(default)` in europe-west4 with delete protection and deny-all rules deployed). Not done yet: billing export + tip entry in production, `www` redirect, Open Graph preview images, e2e (Playwright) tests, account deletion from the UI, scheduled background price refresh, gift-idea suggestions.
 
 # Project Preferences
