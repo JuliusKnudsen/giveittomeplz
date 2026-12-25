@@ -5,7 +5,7 @@ export const privacy = defineArea({
     "meta.title": "Privatlivspolitik",
     "meta.description": "Hvilke oplysninger GiveItToMePlz gemmer, hvorfor, og hvordan du kan få dem slettet.",
     "title": "Privatlivspolitik",
-    "updated": "Senest opdateret: 17. december 2026",
+    "updated": "Senest opdateret: 25. december 2026",
     "intro.strong": "Dine oplysninger, lister og ønsker bliver aldrig solgt eller givet videre til andre",
     "intro.body":
       "GiveItToMePlz er en gratis og reklamefri ønskelisteside. {strong} til deres egne formål, og vi viser ingen reklamer. Vi bruger kun de tjenester, der skal til for at drive siden (se nedenfor){end}",
@@ -46,7 +46,7 @@ export const privacy = defineArea({
     "links.fetch":
       "Når du beder os hente oplysninger fra et produktlink, henter vores server den side, du har peget på, for at læse titel, billede og pris. Vi sender ingen oplysninger om dig til butikken ud over en almindelig sideanmodning fra vores server.",
     "links.ai":
-      "Hvis du selv trykker på AI-prissøgning, sendes produktets navn og dit link til Googles Gemini-tjeneste med Google Søgning. Der sendes ingen oplysninger om dig. Resultatet vises kun for dig og gemmes ikke.",
+      "Hvis du selv trykker på AI-prissøgning, sendes produktets navn og dit link til Googles Gemini-tjeneste med Google Søgning. Der sendes ingen oplysninger om dig. Resultatet vises kun for dig og gemmes ikke, bortset fra det tilbud, du selv vælger.",
     "links.pagePrice":
       "Hvis en produktside ikke selv oplyser en pris, og AI er slået til på siden, sendes sidens synlige tekst til Googles Gemini-tjeneste for at aflæse prisen (uden Google Søgning og uden oplysninger om dig). En pris, du selv skriver, går altid forud; automatiske priser er mærket som fra linket eller aflæst af AI.",
     "links.site":
@@ -110,7 +110,7 @@ export const privacy = defineArea({
     "meta.title": "Privacy policy",
     "meta.description": "What information GiveItToMePlz stores, why, and how you can have it deleted.",
     "title": "Privacy policy",
-    "updated": "Last updated: 17 December 2026",
+    "updated": "Last updated: 25 December 2026",
     "intro.strong": "Your information, lists and wishes are never sold or passed on to others",
     "intro.body":
       "GiveItToMePlz is a free, ad-free wishlist site. {strong} for their own purposes, and we show no ads. We only use the services needed to run the site (see below){end}",
@@ -151,7 +151,7 @@ export const privacy = defineArea({
     "links.fetch":
       "When you ask us to fetch information from a product link, our server retrieves the page you pointed to in order to read the title, image and price. We send no information about you to the shop beyond an ordinary page request from our server.",
     "links.ai":
-      "If you yourself press the AI price search, the product's name and your link are sent to Google's Gemini service with Google Search. No information about you is sent. The result is shown only to you and is not stored.",
+      "If you yourself press the AI price search, the product's name and your link are sent to Google's Gemini service with Google Search. No information about you is sent. The result is shown only to you and is not stored, except for the offer you choose yourself.",
     "links.pagePrice":
       "If a product page does not state a price itself and AI is switched on for the site, the page's visible text is sent to Google's Gemini service to read the price (without Google Search and without any information about you). A price you type yourself always takes precedence; automatic prices are labelled as coming from the link or read by AI.",
     "links.site":
