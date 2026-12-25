@@ -7,6 +7,7 @@ import {
   mayApplyLookupPrice,
   modeAfterPriceInput,
   priceSourceKey,
+  savedPriceChoice,
   savedPriceSource,
   shouldStartLookup,
 } from "./price-mode";
@@ -62,9 +63,19 @@ describe("price source", () => {
   it("reads the saved source and counts a price without info as manual", () => {
     expect(savedPriceSource(null, info("link"))).toBeNull();
     expect(savedPriceSource(100, null)).toEqual({ kind: "manual", store: null });
-    expect(savedPriceSource(100, info("manual"))).toEqual({ kind: "manual", store: null });
+    expect(savedPriceSource(100, info("manual", null))).toEqual({ kind: "manual", store: null });
     expect(savedPriceSource(100, info("link"))).toEqual({ kind: "link", store: "elgiganten.dk" });
     expect(savedPriceSource(100, info("ai"))).toEqual({ kind: "ai", store: "elgiganten.dk" });
+  });
+
+  it("tells a price picked from the comparison apart from a typed one", () => {
+    const choice = { store: "Amazon.de", seenOn: "idealo.de", original: { amount: 159.5, currency: "EUR" } };
+    expect(savedPriceSource(100, { ...info("manual", "Amazon.de"), seenOn: "idealo.de", original: choice.original })).toEqual({ kind: "chosen", ...choice });
+    expect(formPriceSource("100", "manual", null, choice)).toEqual({ kind: "chosen", ...choice });
+    expect(formPriceSource("100", "auto", null, choice)).toBeNull();
+    expect(priceSourceKey({ kind: "chosen", ...choice })).toBe("lists.price.source.chosenSeenOn");
+    expect(priceSourceKey({ kind: "chosen", store: "Proshop", seenOn: null })).toBe("lists.price.source.chosen");
+    expect(savedPriceChoice(info("link"))).toBeNull();
   });
 
   it("shows the label that matches the form's current mode", () => {

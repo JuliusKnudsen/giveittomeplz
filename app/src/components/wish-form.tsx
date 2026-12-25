@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { amazonTitle, cleanProductUrl, isAmazonLink, isAmazonShortLink } from "@/lib/amazon";
-import type { OwnerWish, SiteCheck } from "@/lib/domain";
+import type { OwnerWish, PriceChoice, SiteCheck } from "@/lib/domain";
 import { api, ApiError } from "@/lib/api-client";
 import { formatPrice } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
@@ -13,6 +13,7 @@ import {
   lookupTarget,
   mayApplyLookupPrice,
   modeAfterPriceInput,
+  savedPriceChoice,
   savedPriceSource,
   shouldStartLookup,
   type PriceMode,
@@ -21,7 +22,7 @@ import {
 import { useAuth } from "./auth-provider";
 import { PriceSourceNote } from "./price-label";
 import { apiErrorMessage, type LinkInfo } from "./price-tools";
-import { PriceCompare } from "./price-compare";
+import { PriceCompare, type OfferUse } from "./price-compare";
 import { SiteBadge } from "./site-badge";
 
 export interface WishFormValues {
@@ -32,6 +33,19 @@ export interface WishFormValues {
   note: string;
   priority: "normal" | "high";
   autoPrice: boolean;
+  /** Set when the price was picked from the comparison. */
+  priceChoice: PriceChoice | null;
+}
+
+/** Everything that taking over an offer changes, kept so it can be undone. */
+interface BeforeOffer {
+  price: string;
+  url: string;
+  mode: PriceMode;
+  autoSource: PriceSource | null;
+  choice: PriceChoice | null;
+  linkStatus: LinkStatus;
+  checkStatus: CheckStatus;
 }
 
 type LinkStatus = { state: "idle" | "loading" } | { state: "done"; message: string | null } | { state: "error"; message: string };
@@ -53,7 +67,8 @@ export function WishForm({
   submitLabel: string;
   /** Start the price comparison as soon as the form opens (the owner asked for it on the saved wish). */
   comparePrices?: boolean;
-  onSubmit: (values: WishFormValues) => Promise<void>;
+  /** `switchedTo` names the shop when the wish's link was replaced by an offer from the comparison. */
+  onSubmit: (values: WishFormValues, switchedTo: string | null) => Promise<void>;
   onCancel?: () => void;
 }) {
   const { t, locale } = useT();
@@ -70,6 +85,8 @@ export function WishForm({
   const [checkStatus, setCheckStatus] = useState<CheckStatus>(
     initial?.siteCheck ? { state: "done", check: initial.siteCheck } : { state: "idle" },
   );
+  const [choice, setChoice] = useState<PriceChoice | null>(savedPriceChoice(initial?.priceInfo));
+  const [offerNotice, setOfferNotice] = useState<{ store: string; kind: "doneBoth" | "donePrice" | "doneNoLink"; before: BeforeOffer } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A new key after each added wish clears the previous product's comparison.
@@ -104,6 +121,7 @@ export function WishForm({
       let message: string | null = null;
       if (info.price !== null && (takeOver || mayApplyLookupPrice(modeRef.current, info.price))) {
         changeMode("auto");
+        setChoice(null);
         setPrice(String(info.price));
         setAutoSource({ kind: info.priceSource ?? "link", store: info.store });
       } else if (info.price !== null) {
@@ -165,6 +183,7 @@ export function WishForm({
 
   function changeUrl(value: string) {
     setUrl(value);
+    setOfferNotice(null);
     clearTimeout(timer.current);
     const target = lookupTarget(value);
     currentTarget.current = target;
@@ -185,8 +204,46 @@ export function WishForm({
 
   function changePrice(value: string) {
     setPrice(value);
+    setChoice(null);
     changeMode(modeAfterPriceInput(value));
     if (value.trim() === "") setAutoSource(null);
+  }
+
+  /** Points the form at another link whose price must not be looked up, because the owner just chose one. */
+  function moveTo(value: string, known: CheckStatus | null) {
+    clearTimeout(timer.current);
+    setUrl(value);
+    const target = lookupTarget(value);
+    currentTarget.current = target;
+    lookedUp.current = target;
+    if (known && known.state !== "loading") {
+      checked.current = known.state === "done" ? target : null;
+      setCheckStatus(known);
+    } else if (target) void checkSite(target);
+  }
+
+  function applyOffer({ offer, link, noLink }: OfferUse) {
+    // Trying several offers in a row still undoes back to where the owner started.
+    const before = offerNotice?.before ?? { price, url, mode, autoSource, choice, linkStatus, checkStatus };
+    setPrice(String(offer.price));
+    // A price you chose yourself should not be overwritten by an automatic lookup.
+    changeMode("manual");
+    setChoice({ store: offer.store, seenOn: offer.seenOn, original: offer.original });
+    setLinkStatus({ state: "idle" });
+    if (link) moveTo(link, null);
+    setOfferNotice({ store: offer.store, kind: link ? "doneBoth" : noLink ? "doneNoLink" : "donePrice", before });
+  }
+
+  function undoOffer() {
+    if (!offerNotice) return;
+    const { before } = offerNotice;
+    setPrice(before.price);
+    changeMode(before.mode);
+    setAutoSource(before.autoSource);
+    setChoice(before.choice);
+    setLinkStatus(before.linkStatus.state === "loading" ? { state: "idle" } : before.linkStatus);
+    if (before.url !== url) moveTo(before.url, before.checkStatus);
+    setOfferNotice(null);
   }
 
   function useAutomaticPrice() {
@@ -200,6 +257,7 @@ export function WishForm({
     setBusy(true);
     setError(null);
     try {
+      const switchedTo = offerNotice && initial && url !== (initial.url ?? "") && url !== offerNotice.before.url ? offerNotice.store : null;
       await onSubmit({
         title,
         url,
@@ -208,7 +266,8 @@ export function WishForm({
         note,
         priority: extraWanted ? "high" : "normal",
         autoPrice: mode === "auto" && url.trim() !== "",
-      });
+        priceChoice: mode === "manual" ? choice : null,
+      }, switchedTo);
       if (!initial) {
         setTitle("");
         setUrl("");
@@ -218,6 +277,8 @@ export function WishForm({
         setExtraWanted(false);
         changeMode("auto");
         setAutoSource(null);
+        setChoice(null);
+        setOfferNotice(null);
         setLinkStatus({ state: "idle" });
         setCheckStatus({ state: "idle" });
         currentTarget.current = null;
@@ -232,7 +293,7 @@ export function WishForm({
     }
   }
 
-  const priceSource = formPriceSource(price, mode, autoSource);
+  const priceSource = formPriceSource(price, mode, autoSource, choice);
   const hasLink = url.trim() !== "";
 
   return (
@@ -319,12 +380,23 @@ export function WishForm({
           title={title}
           url={url}
           currentPrice={price === "" ? null : Number(price)}
-          onUsePrice={(value) => {
-            setPrice(String(value));
-            // A price you chose yourself should not be overwritten by an automatic lookup.
-            changeMode("manual");
-          }}
+          onUse={applyOffer}
         />
+        {offerNotice && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+            <span className="min-w-0 flex-1 basis-56">
+              {t(`lists.switch.${offerNotice.kind}`, { store: offerNotice.store })}{" "}
+              {offerNotice.kind === "doneBoth" && (
+                <a href={url} target="_blank" rel="noreferrer noopener nofollow" className="font-medium underline">
+                  {t("lists.switch.open")}
+                </a>
+              )}
+            </span>
+            <button type="button" className="btn-secondary shrink-0" onClick={undoOffer}>
+              {t("lists.switch.undo")}
+            </button>
+          </div>
+        )}
       </div>
       <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:col-span-2">
         <input

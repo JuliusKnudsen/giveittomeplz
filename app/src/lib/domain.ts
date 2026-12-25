@@ -53,6 +53,26 @@ export type ListPatch = z.infer<typeof listPatchSchema>;
 export const prioritySchema = z.enum(["normal", "high"]);
 export type Priority = z.infer<typeof prioritySchema>;
 
+/** Sent when the owner picked a price from the comparison, so the label can say where it is from. The price stays the owner's own. */
+const priceChoiceSchema = z.object({
+  store: z.string().trim().min(1).max(60),
+  /** Site the price was read on when that was not the shop itself, e.g. "idealo.de". */
+  seenOn: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(100)
+    .regex(/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/)
+    .nullish()
+    .transform((value) => value ?? null),
+  /** The shop's own amount when the price was converted to DKK. */
+  original: z
+    .object({ amount: z.number().finite().gt(0).lt(1_000_000), currency: z.string().regex(/^[A-Z]{3}$/) })
+    .nullish()
+    .transform((value) => value ?? null),
+});
+export type PriceChoice = z.infer<typeof priceChoiceSchema>;
+
 export const wishInputSchema = z.object({
   title: z.string().trim().min(1).max(150),
   url: optionalProductUrl,
@@ -61,6 +81,7 @@ export const wishInputSchema = z.object({
   note: z.string().trim().max(500).default(""),
   priority: prioritySchema.default("normal"),
   autoPrice: z.boolean().default(false),
+  priceChoice: priceChoiceSchema.nullish(),
 });
 export type WishInput = z.infer<typeof wishInputSchema>;
 
@@ -73,17 +94,21 @@ export const wishPatchSchema = z
     note: z.string().trim().max(500),
     priority: prioritySchema,
     autoPrice: z.boolean(),
+    priceChoice: priceChoiceSchema.nullable(),
   })
   .partial();
 export type WishPatch = z.infer<typeof wishPatchSchema>;
 
 /** Where a wish's price came from. Automatic prices are estimates and are labelled as such. */
 export interface PriceInfo {
-  /** "manual" = typed by the owner, "link" = read from the product page, "ai" = read from the page by AI, "search" = legacy. */
+  /** "manual" = typed or chosen by the owner (chosen from the comparison when `store` is set), "link" = read from the product page, "ai" = read from the page by AI, "search" = legacy. */
   source: "manual" | "link" | "ai" | "search";
   store: string | null;
   sourceUrl: string | null;
   checkedAt: string;
+  /** Only for a price chosen from the comparison: where it was read, and the amount before conversion to DKK. */
+  seenOn?: string | null;
+  original?: { amount: number; currency: string } | null;
 }
 
 /** Traffic-light result of the automatic shop check. */

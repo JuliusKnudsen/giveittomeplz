@@ -16,6 +16,7 @@ import { isAmazonLink } from "@/lib/amazon";
 import { api, ApiError } from "@/lib/api-client";
 import type { OwnerWish, Visibility, WishList } from "@/lib/domain";
 import { useT } from "@/lib/i18n/client";
+import { savedPriceChoice } from "@/lib/price-mode";
 import { useCapabilities } from "@/lib/use-capabilities";
 
 function Editor({ listId }: { listId: string }) {
@@ -28,6 +29,8 @@ function Editor({ listId }: { listId: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   /** The wish whose edit form should start comparing prices right away. */
   const [comparingId, setComparingId] = useState<string | null>(null);
+  /** The wish that was just moved to another shop, as it was before, so the change can be undone. */
+  const [switched, setSwitched] = useState<{ store: string; before: OwnerWish } | null>(null);
   const capabilities = useCapabilities();
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -94,10 +97,31 @@ function Editor({ listId }: { listId: string }) {
     setWishes((current) => [...current, wish]);
   }
 
-  async function updateWish(wishId: string, values: WishFormValues) {
+  async function updateWish(before: OwnerWish, values: WishFormValues, switchedTo: string | null) {
+    const wishId = before.id;
     const { wish } = await call<{ wish: OwnerWish }>(`/api/lists/${listId}/wishes/${wishId}`, "PATCH", values);
     setWishes((current) => current.map((w) => (w.id === wishId ? wish : w)));
+    setSwitched(switchedTo ? { store: switchedTo, before } : null);
     setEditingId(null);
+  }
+
+  /** Puts back the price and link a wish had before it was moved to another shop. */
+  async function undoSwitch() {
+    if (!switched) return;
+    const { before } = switched;
+    setError(null);
+    try {
+      const { wish } = await call<{ wish: OwnerWish }>(`/api/lists/${listId}/wishes/${before.id}`, "PATCH", {
+        url: before.url,
+        price: before.price,
+        autoPrice: before.autoPrice,
+        priceChoice: savedPriceChoice(before.priceInfo),
+      });
+      setWishes((current) => current.map((w) => (w.id === wish.id ? wish : w)));
+      setSwitched(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   function openEditor(wishId: string, comparePrices = false) {
@@ -204,11 +228,11 @@ function Editor({ listId }: { listId: string }) {
                   initial={wish}
                   submitLabel={t("lists.editor.save")}
                   comparePrices={comparingId === wish.id}
-                  onSubmit={(values) => updateWish(wish.id, values)}
+                  onSubmit={(values, switchedTo) => updateWish(wish, values, switchedTo)}
                   onCancel={() => setEditingId(null)}
                 />
               ) : (
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-4 sm:flex-nowrap">
                   <WishImage src={wish.imageUrl} alt={wish.title} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +254,7 @@ function Editor({ listId }: { listId: string }) {
                       </div>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end sm:self-start sm:max-w-64">
+                  <div className="flex basis-full flex-wrap gap-2 sm:max-w-64 sm:shrink-0 sm:basis-auto sm:justify-end sm:self-start">
                     {capabilities?.cheapest && (
                       <button type="button" className="btn-secondary" title={t("lists.compare.button")} onClick={() => openEditor(wish.id, true)}>
                         {t("lists.editor.checkCheaper")}
@@ -248,6 +272,14 @@ function Editor({ listId }: { listId: string }) {
                       {t("lists.editor.delete")}
                     </button>
                   </div>
+                </div>
+              )}
+              {switched?.before.id === wish.id && editingId !== wish.id && (
+                <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+                  <span>{t("lists.switch.saved", { store: switched.store })}</span>
+                  <button type="button" className="btn-secondary" onClick={() => void undoSwitch()}>
+                    {t("lists.switch.undo")}
+                  </button>
                 </div>
               )}
             </li>

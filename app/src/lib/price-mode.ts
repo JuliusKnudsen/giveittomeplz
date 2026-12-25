@@ -1,10 +1,11 @@
-import type { PriceInfo } from "./domain";
+import type { PriceChoice, PriceInfo } from "./domain";
 import type { MessageKey } from "./i18n/messages";
 
 /** "auto": the server reads the price from the link. "manual": the owner typed it and it is never overwritten. */
 export type PriceMode = "auto" | "manual";
 
-export type PriceSourceKind = "manual" | "link" | "ai";
+/** "chosen": picked by the owner from the price comparison. */
+export type PriceSourceKind = "manual" | "chosen" | "link" | "ai";
 
 export const LOOKUP_DEBOUNCE_MS = 700;
 
@@ -51,24 +52,35 @@ export function mayApplyLookupPrice(mode: PriceMode, price: number | null): pric
 export interface PriceSource {
   kind: PriceSourceKind;
   store: string | null;
+  seenOn?: string | null;
+  original?: PriceChoice["original"];
 }
+
+/** The comparison offer a saved price was picked from, or null when it was typed or read automatically. */
+export function savedPriceChoice(priceInfo: PriceInfo | null | undefined): PriceChoice | null {
+  if (priceInfo?.source !== "manual" || !priceInfo.store) return null;
+  return { store: priceInfo.store, seenOn: priceInfo.seenOn ?? null, original: priceInfo.original ?? null };
+}
+
+const manualSource = (choice: PriceChoice | null): PriceSource => (choice ? { kind: "chosen", ...choice } : { kind: "manual", store: null });
 
 /** Where a saved price came from. A price without price info counts as typed by hand. */
 export function savedPriceSource(price: number | null, priceInfo: PriceInfo | null): PriceSource | null {
   if (price === null) return null;
   if (priceInfo?.source === "link" || priceInfo?.source === "ai") return { kind: priceInfo.source, store: priceInfo.store };
-  return { kind: "manual", store: null };
+  return manualSource(savedPriceChoice(priceInfo));
 }
 
 /** Where the price currently in the form came from; nothing is shown for an empty price or an unknown automatic one. */
-export function formPriceSource(price: string, mode: PriceMode, autoSource: PriceSource | null): PriceSource | null {
+export function formPriceSource(price: string, mode: PriceMode, autoSource: PriceSource | null, choice: PriceChoice | null = null): PriceSource | null {
   if (price.trim() === "") return null;
-  if (mode === "manual") return { kind: "manual", store: null };
+  if (mode === "manual") return manualSource(choice);
   return autoSource;
 }
 
 export function priceSourceKey(source: PriceSource): MessageKey {
   if (source.kind === "manual") return "lists.price.source.manual";
+  if (source.kind === "chosen") return source.seenOn ? "lists.price.source.chosenSeenOn" : "lists.price.source.chosen";
   const withStore = source.store !== null && source.store !== "";
   if (source.kind === "link") return withStore ? "lists.price.source.link" : "lists.price.source.linkNoStore";
   return withStore ? "lists.price.source.ai" : "lists.price.source.aiNoStore";

@@ -5,6 +5,12 @@ const mocks = vi.hoisted(() => ({
   findCheapest: vi.fn(),
   siteCheckForUrl: vi.fn(),
   checkSite: vi.fn(),
+  resolveRedirect: vi.fn(),
+}));
+
+vi.mock("@/lib/server/net/safe-fetch", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/server/net/safe-fetch")>()),
+  resolveRedirect: mocks.resolveRedirect,
 }));
 
 vi.mock("@/lib/server/trust", async (importOriginal) => ({
@@ -25,6 +31,7 @@ vi.mock("@/lib/server/lookup/cheapest", async (importOriginal) => ({
 import * as capabilitiesRoute from "@/app/api/lookup/capabilities/route";
 import * as cheapestRoute from "@/app/api/lookup/cheapest/route";
 import * as linkRoute from "@/app/api/lookup/link/route";
+import * as offerLinkRoute from "@/app/api/lookup/offer-link/route";
 import * as siteCheckRoute from "@/app/api/lookup/site-check/route";
 import * as listsRoute from "@/app/api/lists/route";
 import * as priceRoute from "@/app/api/lists/[id]/wishes/[wishId]/price/route";
@@ -65,6 +72,7 @@ beforeEach(() => {
   mocks.findCheapest.mockReset();
   mocks.siteCheckForUrl.mockReset().mockResolvedValue(null);
   mocks.checkSite.mockReset();
+  mocks.resolveRedirect.mockReset();
   delete process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_DAILY_LIMIT;
 });
@@ -152,6 +160,58 @@ describe("POST /api/lookup/cheapest", () => {
     const capped = await cheapestRoute.POST(req("POST", body, { authorization: "Bearer dev:carol" }));
     expect(capped.status).toBe(429);
     expect((await capped.json()).error.code).toBe("daily_limit");
+  });
+});
+
+describe("POST /api/lookup/offer-link", () => {
+  const google = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc";
+
+  it("requires sign-in and reads only Google's redirect", async () => {
+    expect((await offerLinkRoute.POST(req("POST", { url: google }))).status).toBe(401);
+    mocks.resolveRedirect.mockResolvedValue("https://www.proshop.dk/p/1");
+    const response = await offerLinkRoute.POST(req("POST", { url: google }, alice));
+    expect(await response.json()).toEqual({ url: "https://www.proshop.dk/p/1" });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+
+    mocks.resolveRedirect.mockClear();
+    expect(await (await offerLinkRoute.POST(req("POST", { url: "http://169.254.169.254/" }, alice))).json()).toEqual({ url: null });
+    expect(mocks.resolveRedirect).not.toHaveBeenCalled();
+  });
+
+  it("answers null when the redirect cannot be read", async () => {
+    mocks.resolveRedirect.mockRejectedValue(new Error("down"));
+    expect(await (await offerLinkRoute.POST(req("POST", { url: google }, alice))).json()).toEqual({ url: null });
+  });
+});
+
+describe("a price picked from the comparison", () => {
+  const priceChoice = { store: "Amazon.de", seenOn: "idealo.de", original: { amount: 159.5, currency: "EUR" } };
+
+  it("is the owner's own price, labelled with its origin, and moves the shop check with the link", async () => {
+    const listId = await newList();
+    const created = await wishesRoute.POST(req("POST", { title: "W", url: "https://a.dk/p", price: 1500 }, alice), ctx({ id: listId }));
+    const { wish } = await created.json();
+    const c = ctx({ id: listId, wishId: wish.id });
+    mocks.siteCheckForUrl.mockResolvedValue({ ...check, host: "b.dk" });
+
+    const moved = await (await wishRoute.PATCH(req("PATCH", { url: "https://b.dk/p", price: 1190, autoPrice: false, priceChoice }, alice), c)).json();
+    expect(moved.wish).toMatchObject({ url: "https://b.dk/p", price: 1190, siteCheck: { host: "b.dk" }, priceInfo: { source: "manual", ...priceChoice } });
+    expect(moved.wish).not.toHaveProperty("priceChoice");
+    expect(mocks.linkPriceUpdate).not.toHaveBeenCalled();
+
+    // An unrelated edit keeps the label; typing another price drops it.
+    const note = await (await wishRoute.PATCH(req("PATCH", { note: "n", price: 1190 }, alice), c)).json();
+    expect(note.wish.priceInfo.store).toBe("Amazon.de");
+    const typed = await (await wishRoute.PATCH(req("PATCH", { price: 1000, priceChoice: null }, alice), c)).json();
+    expect(typed.wish.priceInfo).toMatchObject({ source: "manual", store: null });
+  });
+
+  it("is labelled on a new wish too, and rejects malformed input", async () => {
+    const listId = await newList();
+    const post = (body: object) => wishesRoute.POST(req("POST", { title: "W", price: 1190, ...body }, alice), ctx({ id: listId }));
+    expect((await (await post({ priceChoice })).json()).wish.priceInfo).toMatchObject({ source: "manual", ...priceChoice });
+    expect((await post({ priceChoice: { store: "" } })).status).toBe(400);
+    expect((await post({ priceChoice: { store: "A", seenOn: "<b>" } })).status).toBe(400);
   });
 });
 

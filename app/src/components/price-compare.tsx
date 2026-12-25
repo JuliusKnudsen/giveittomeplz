@@ -4,13 +4,23 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { api } from "@/lib/api-client";
 import { formatMoney, formatPrice } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
-import { bestSaving, compareKey, isAmazonDe, savingVersus, shouldCompare, suspiciouslyLow } from "@/lib/price-compare";
+import {
+  bestSaving,
+  compareKey,
+  isAmazonDe,
+  isGoogleRedirect,
+  readableLink,
+  replacementLink,
+  savingVersus,
+  shouldCompare,
+  suspiciouslyLow,
+} from "@/lib/price-compare";
 import { lookupTarget } from "@/lib/price-mode";
 import { useCapabilities } from "@/lib/use-capabilities";
 import { useAuth } from "./auth-provider";
 import { apiErrorMessage } from "./price-tools";
 
-interface Offer {
+export interface Offer {
   store: string;
   price: number;
   url: string | null;
@@ -19,6 +29,14 @@ interface Offer {
   shippingCost: number | null;
   seenOn: string | null;
   verifyUrl: string | null;
+}
+
+/** What the owner chose to take over from an offer. `link` is null when only the price is used. */
+export interface OfferUse {
+  offer: Offer;
+  link: string | null;
+  /** True when the offer had no link worth saving, so the owner was never asked. */
+  noLink: boolean;
 }
 
 interface CompareResponse {
@@ -56,25 +74,91 @@ function confirmAdult() {
   window.dispatchEvent(new Event(ADULT_EVENT));
 }
 
+/** Shows exactly what will change before a wish is moved to another shop. */
+function SwitchQuestion({
+  offer,
+  link,
+  currentUrl,
+  currentPrice,
+  onAnswer,
+  onCancel,
+}: {
+  offer: Offer;
+  link: string;
+  currentUrl: string;
+  currentPrice: number | null;
+  onAnswer: (link: string | null) => void;
+  onCancel: () => void;
+}) {
+  const { t, locale } = useT();
+  const oldLink = currentUrl.trim();
+  const rows = [
+    {
+      name: t("lists.switch.price"),
+      from: currentPrice === null ? t("lists.switch.empty") : formatPrice(currentPrice, locale),
+      to: `${offer.original ? `${t("lists.price.approx")} ` : ""}${formatPrice(offer.price, locale)}`,
+    },
+    {
+      name: t("lists.switch.link"),
+      from: oldLink ? readableLink(oldLink) : t("lists.switch.empty"),
+      to: (
+        <a href={link} target="_blank" rel="noreferrer noopener nofollow" className="underline">
+          {readableLink(link)}
+        </a>
+      ),
+    },
+  ];
+
+  return (
+    <div role="group" aria-label={t("lists.switch.title", { store: offer.store })} className="basis-full space-y-3 rounded-lg border border-rose-200 bg-rose-50 p-3">
+      <p className="font-medium text-stone-900">{t("lists.switch.title", { store: offer.store })}</p>
+      <dl className="space-y-2 text-sm">
+        {rows.map((row) => (
+          <div key={row.name}>
+            <dt className="text-xs font-medium text-stone-500">{row.name}</dt>
+            <dd className="break-all text-stone-500">
+              {t("lists.switch.from")} {row.from}
+            </dd>
+            <dd className="break-all font-medium text-stone-900">
+              {t("lists.switch.to")} {row.to}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-primary" autoFocus onClick={() => onAnswer(link)}>
+          {t("lists.switch.both")}
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => onAnswer(null)}>
+          {t("lists.switch.priceOnly")}
+        </button>
+        <button type="button" className="btn-ghost" onClick={onCancel}>
+          {t("lists.switch.cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Price comparison on demand: when the owner presses the button, AI (Gemini with Google Search) looks for the same
  * product in other shops, always including amazon.de. It never starts by itself: every search costs money, and the
  * privacy page says it happens when you press it. Results live only in this component, because Google's terms forbid
- * storing them. The owner decides whether to copy a cheaper price into the form.
+ * storing them. The owner decides whether to use one offer: its price, and its link if they say so.
  */
 export function PriceCompare({
   title,
   url,
   currentPrice,
   autoStart = false,
-  onUsePrice,
+  onUse,
 }: {
   title: string;
   url: string;
   currentPrice: number | null;
   /** True when the owner already pressed a "check the price" button elsewhere, so the search starts at once. */
   autoStart?: boolean;
-  onUsePrice: (price: number) => void;
+  onUse: (use: OfferUse) => void;
 }) {
   const { t, locale } = useT();
   const capabilities = useCapabilities();
@@ -82,6 +166,8 @@ export function PriceCompare({
   const adult = useSyncExternalStore(subscribe, readAdult, () => false);
   const [state, setState] = useState<{ key: string; busy: boolean; result: CompareResponse | null; error: string | null } | null>(null);
   const [askAdult, setAskAdult] = useState(autoStart);
+  // The offer being taken over; `link` is undefined while the shop's own address is being found.
+  const [picked, setPicked] = useState<{ offer: Offer; link?: string } | null>(null);
   const lastKey = useRef<string | null>(null);
 
   const key = compareKey(title, lookupTarget(url));
@@ -90,6 +176,7 @@ export function PriceCompare({
   const run = useCallback(
     async (searchKey: string) => {
       lastKey.current = searchKey;
+      setPicked(null);
       setState({ key: searchKey, busy: true, result: null, error: null });
       try {
         const result = await api<CompareResponse>("/api/lookup/cheapest", {
@@ -112,6 +199,30 @@ export function PriceCompare({
     const timer = setTimeout(() => void run(key), 0);
     return () => clearTimeout(timer);
   }, [autoStart, enabled, key, run]);
+
+  async function pick(offer: Offer) {
+    setPicked({ offer });
+    let target = offer.url;
+    if (target && isGoogleRedirect(target)) {
+      try {
+        target = (await api<{ url: string | null }>("/api/lookup/offer-link", { method: "POST", body: { url: target }, token: await getToken() })).url;
+      } catch {
+        target = null;
+      }
+    }
+    const link = replacementLink(target, url, offer.seenOn);
+    if (link) return setPicked({ offer, link });
+    setPicked(null);
+    // Already the wish's own link: nothing was missing, so there is nothing to explain.
+    const sameLink = target !== null && url.trim() !== "" && replacementLink(target, null, offer.seenOn) !== null;
+    onUse({ offer, link: null, noLink: !sameLink });
+  }
+
+  function finish(link: string | null) {
+    if (!picked) return;
+    onUse({ offer: picked.offer, link, noLink: false });
+    setPicked(null);
+  }
 
   if (!capabilities?.cheapest) return null;
 
@@ -218,9 +329,12 @@ export function PriceCompare({
                     )}
                   </div>
                 </div>
-                <button type="button" className="btn-secondary shrink-0" onClick={() => onUsePrice(offer.price)}>
-                  {t("lists.compare.use")}
+                <button type="button" className="btn-secondary shrink-0" disabled={picked !== null} onClick={() => void pick(offer)}>
+                  {t(picked?.offer === offer && !picked.link ? "lists.compare.useBusy" : "lists.compare.use")}
                 </button>
+                {picked?.offer === offer && picked.link && (
+                  <SwitchQuestion offer={offer} link={picked.link} currentUrl={url} currentPrice={currentPrice} onAnswer={finish} onCancel={() => setPicked(null)} />
+                )}
               </li>
             );
           })}

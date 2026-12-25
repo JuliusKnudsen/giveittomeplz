@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestSaving, compareKey, isAmazonDe, savingVersus, shouldCompare, suspiciouslyLow } from "./price-compare";
+import { bestSaving, compareKey, isAmazonDe, isGoogleRedirect, replacementLink, savingVersus, shouldCompare, suspiciouslyLow } from "./price-compare";
 
 describe("price comparison helpers", () => {
   it("measures savings in whole kroner and ignores non-savings", () => {
@@ -39,6 +39,34 @@ describe("price comparison helpers", () => {
     expect(isAmazonDe({ store: "Shop", price: 1, url: "https://www.amazon.de/dp/X" })).toBe(true);
     expect(isAmazonDe({ store: "Shop", price: 1, url: "https://amazon.de.evil.com/x" })).toBe(false);
     expect(isAmazonDe({ store: "Amazon.com", price: 1, url: "https://www.amazon.com/x" })).toBe(false);
+  });
+
+  it("only offers a link worth saving", () => {
+    const current = "https://www.amazon.de/dp/B0CZXM4HD8";
+    expect(replacementLink("https://www.proshop.dk/a/3012345?utm_source=google&color=red&srsltid=x", current)).toBe("https://www.proshop.dk/a/3012345?color=red");
+    expect(replacementLink("https://www.amazon.de/-/en/Thing/dp/B000000001/ref=x?th=1", current)).toBe("https://www.amazon.de/dp/B000000001");
+    // Same product link as now, however it is written.
+    expect(replacementLink("https://www.amazon.de/gp/product/B0CZXM4HD8?th=1", current)).toBeNull();
+    for (const url of [
+      null,
+      "not a url",
+      "javascript:alert(1)",
+      "https://www.proshop.dk/",
+      "https://www.amazon.de/s?k=thing",
+      "https://www.pricerunner.dk/pl/1",
+      "https://www.idealo.de/preisvergleich/1",
+      "https://www.google.com/search?q=x",
+      "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc",
+    ]) {
+      expect(replacementLink(url, current)).toBeNull();
+    }
+    expect(replacementLink("https://shop.compare.dk/p/1", current, "compare.dk")).toBeNull();
+  });
+
+  it("recognises only Google's own redirect service", () => {
+    expect(isGoogleRedirect("https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc")).toBe(true);
+    expect(isGoogleRedirect("https://vertexaisearch.cloud.google.com.evil.com/x")).toBe(false);
+    expect(isGoogleRedirect("http://vertexaisearch.cloud.google.com/x")).toBe(false);
   });
 
   it("offers one search per product and link, and only when there is a name", () => {

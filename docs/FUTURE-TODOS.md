@@ -6,22 +6,6 @@ Ideas the owner wants built next, with the context an assistant needs to pick th
 
 ---
 
-## 3. "Brug prisen" should also replace the wish's link, clearly
-
-**Goal.** When the comparison lists other shops and the owner presses **Brug prisen**, the wish should be able to switch to that shop completely: the price **and** the product link, so the saved wish points to where that price was found.
-
-**Requirements**
-- Pressing "Brug prisen" must make it obvious what will change. For example a small confirmation line or toggle: "Brug prisen **og** skift linket til Proshop?" with the old link shown, and an easy way to undo.
-- The new link, the price, the source label under the price ("Pris sat manuelt" / "fundet af AI på …") and the **shop check badge** must all stay consistent. Changing the link triggers a new shop check on the server (PATCH already re-checks when the link changes), so the badge describes the new shop, not the old one.
-- A price taken from the comparison is a price the owner chose, so it counts as **manual** (the veto rule: automatic lookups must never overwrite it). Decide how the label should read, for example "Pris valgt fra prissammenligning (Proshop)". Do not label it as read automatically from the page.
-- Offers without a usable link (`url: null`) cannot replace the link; the button should then only copy the price.
-- Many offer links go through Google's grounding redirect (`vertexaisearch.cloud.google.com/...`). Saving such a redirect as the wish link is a poor idea. Resolve it to the real shop URL first (carefully, through `safe-fetch.ts`), or fall back to price-only. Google's terms forbid storing grounded results, so check what exactly may be saved: the price and link the owner explicitly chose are the owner's own data, but do not persist the rest of the comparison.
-- Amazon offers sometimes carry a price that was read off idealo.de or pricerunner.dk (`seenOn`). The label must say so.
-
-**Context.** `components/price-compare.tsx` (`onUsePrice`), `components/wish-form.tsx` (`changeMode("manual")`, link/price state), `lib/price-mode.ts`, wish PATCH route `app/api/lists/[id]/wishes/[wishId]/route.ts`.
-
----
-
 ## 4. An "Other" section for personal projects (starting with Danish children's songs)
 
 **Goal.** A separate area of the same website for the owner's other personal projects, so no second domain is needed. The first project is a full overview of

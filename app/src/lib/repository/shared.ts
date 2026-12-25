@@ -1,6 +1,7 @@
 import {
   nameTokens,
   normalizeName,
+  type PriceChoice,
   type PriceInfo,
   type Profile,
   type SavedList,
@@ -14,8 +15,10 @@ import {
 /** The part of a wish that is stored (id and listId come from the document path). */
 export type WishFields = Omit<Wish, "id" | "listId">;
 
-function manualPrice(timestamp: string): PriceInfo {
-  return { source: "manual", store: null, sourceUrl: null, checkedAt: timestamp };
+/** A price the owner typed, or picked from the comparison. Both are the owner's own and never refreshed automatically. */
+function manualPrice(timestamp: string, choice?: PriceChoice | null): PriceInfo {
+  const info: PriceInfo = { source: "manual", store: null, sourceUrl: null, checkedAt: timestamp };
+  return choice ? { ...info, store: choice.store, seenOn: choice.seenOn, original: choice.original } : info;
 }
 
 export function newWishFields(input: WishCreate, timestamp: string): WishFields {
@@ -28,7 +31,7 @@ export function newWishFields(input: WishCreate, timestamp: string): WishFields 
     note: input.note,
     priority: input.priority,
     autoPrice: input.autoPrice,
-    priceInfo: input.priceInfo !== undefined ? input.priceInfo : price !== null ? manualPrice(timestamp) : null,
+    priceInfo: input.priceInfo !== undefined ? input.priceInfo : price !== null ? manualPrice(timestamp, input.priceChoice) : null,
     siteCheck: input.siteCheck ?? null,
     position: Date.now(),
     createdAt: timestamp,
@@ -42,9 +45,10 @@ export function newWishFields(input: WishCreate, timestamp: string): WishFields 
  * unless the server supplies where an automatic price came from.
  */
 export function applyWishUpdate(current: WishFields, patch: WishUpdate, timestamp: string): WishFields {
-  const { priceInfo, ...rest } = patch;
+  const { priceInfo, priceChoice, ...rest } = patch;
   const updated: WishFields = { ...current, ...rest, updatedAt: timestamp };
   if (priceInfo !== undefined) updated.priceInfo = priceInfo;
+  else if (priceChoice && updated.price !== null) updated.priceInfo = manualPrice(timestamp, priceChoice);
   // Saving a form re-sends the unchanged price; only a real change turns an automatic price into a manual one.
   else if (patch.price !== undefined && patch.price !== current.price) {
     updated.priceInfo = patch.price === null ? null : manualPrice(timestamp);

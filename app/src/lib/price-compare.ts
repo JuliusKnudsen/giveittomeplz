@@ -1,3 +1,5 @@
+import { amazonProductId, cleanProductUrl, isAmazonLink } from "./amazon";
+
 export interface ComparableOffer {
   store: string;
   price: number;
@@ -41,3 +43,43 @@ export function compareKey(title: string, url: string | null): string | null {
   const name = title.replace(/\s+/g, " ").trim();
   return name.length >= 3 ? `${name.toLowerCase()}|${url ?? ""}` : null;
 }
+
+/** Grounded answers link through Google's redirect service instead of straight to the shop. */
+export function isGoogleRedirect(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "vertexaisearch.cloud.google.com";
+  } catch {
+    return false;
+  }
+}
+
+/** Sites that list other shops' prices. A wish should link to the shop itself. */
+const NOT_A_SHOP = /(^|\.)(google\.[a-z.]+|pricerunner\.[a-z.]+|idealo\.[a-z.]+|prisjagt\.[a-z]+|kelkoo\.[a-z.]+)$/;
+const TRACKING_PARAM = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|srsltid)$/i;
+
+/**
+ * The link a wish can switch to when the owner picks an offer, or null when only the price can be used: no link, a
+ * comparison site, a shop's front page (the product is gone) or the link the wish already has.
+ */
+export function replacementLink(offerUrl: string | null, currentUrl: string | null, seenOn: string | null = null): string | null {
+  if (!offerUrl || isGoogleRedirect(offerUrl)) return null;
+  let url: URL;
+  try {
+    url = new URL(offerUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (NOT_A_SHOP.test(url.hostname) || (seenOn && (url.hostname === seenOn || url.hostname.endsWith(`.${seenOn}`)))) return null;
+  if (isAmazonLink(offerUrl) && !amazonProductId(offerUrl)) return null;
+  if (url.pathname === "/" && !url.search) return null;
+
+  for (const name of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(name)) url.searchParams.delete(name);
+  const link = cleanProductUrl(url.toString());
+  if (link.length > 2000 || link === cleanProductUrl(currentUrl?.trim() ?? "")) return null;
+  return link;
+}
+
+/** "www.proshop.dk/Hovedtelefoner/…" – a link as people read it. */
+export const readableLink = (value: string) => value.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
