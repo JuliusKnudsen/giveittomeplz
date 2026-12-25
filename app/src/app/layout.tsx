@@ -10,6 +10,7 @@ import { I18nProvider } from "@/lib/i18n/client";
 import { messagesFor } from "@/lib/i18n/messages";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translate";
+import { otherIsPublic } from "@/lib/server/other/access";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -55,6 +56,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/privacy" className="underline underline-offset-2 hover:text-stone-800">
                 {t("common.footer.privacy")}
               </Link>
+              {otherIsPublic() && (
+                <>
+                  {" · "}
+                  <Link href="/andet" className="underline underline-offset-2 hover:text-stone-800">
+                    {t("other.title")}
+                  </Link>
+                </>
+              )}
               <ConsentSettingsLink />
             </footer>
             <ConsentBanner />

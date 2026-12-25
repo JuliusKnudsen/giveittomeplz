@@ -1,5 +1,6 @@
 "use client";
 
+import { OwnerOtherLink } from "@/components/other/owner-link";
 import { ProfileSettings } from "@/components/profile-settings";
 import { RequireAuth } from "@/components/require-auth";
 import { SecuritySettings } from "@/components/security-settings";
@@ -15,6 +16,7 @@ export default function AccountPage() {
         <h1 className="text-3xl font-bold tracking-tight">{t("auth.account.title")}</h1>
         <ProfileSettings />
         <SecuritySettings />
+        <OwnerOtherLink />
         <UserIdNote />
       </div>
     </RequireAuth>

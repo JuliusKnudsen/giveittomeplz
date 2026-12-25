@@ -68,6 +68,11 @@ env:
     availability: [RUNTIME]
   # - variable: BILLING_EXPORT_TABLE
   #   value: project.dataset.gcp_billing_export_v1_XXXXXX
+  # Who can see the personal "Andet" section (/andet). "everyone" = visible to all (but never in search engines).
+  # To hide it from everyone but the owner: set ADMIN_UIDS below, then change this to "owner".
+  - variable: OTHER_VISIBILITY
+    value: everyone
+    availability: [RUNTIME]
   # - variable: ADMIN_UIDS
   #   value: your-firebase-uid
   # - variable: MOBILEPAY_BOX_URL

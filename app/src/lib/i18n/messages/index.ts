@@ -3,6 +3,7 @@ import { auth } from "./auth";
 import { common } from "./common";
 import { home } from "./home";
 import { lists } from "./lists";
+import { other } from "./other";
 import { people } from "./people";
 import { privacy } from "./privacy";
 import { saved } from "./saved";
@@ -11,7 +12,7 @@ import { trust } from "./trust";
 import { visitor } from "./visitor";
 import type { Locale } from "../config";
 
-export const areas = { common, home, auth, lists, visitor, trust, people, support, privacy, api, saved };
+export const areas = { common, home, auth, lists, visitor, trust, people, support, privacy, api, saved, other };
 
 type Areas = typeof areas;
 export type MessageKey = {

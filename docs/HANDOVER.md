@@ -82,6 +82,7 @@ app/                          the whole application
       u/[uid]/, search/       people search and public profiles
       login/, account/        sign-in and account settings
       support/, privacy/      funding page, privacy policy
+      andet/                  the owner's personal projects (songs), noindex, can be hidden
       admin/funding/          owner-only tip entry
     components/               UI (client components); list-editor.tsx, wish-form.tsx, public-wishes.tsx,
                               site-badge.tsx (shop check), price-compare.tsx, particle-field.tsx, ...
@@ -170,7 +171,7 @@ Everything below is already set up. Values that are public are listed; secrets a
 All are documented in `app/.env.example`. In production they live in `app/apphosting.yaml`.
 
 Currently set in production: `DATA_BACKEND=firestore`, `NEXT_PUBLIC_AUTH_PROVIDERS=google`, `NEXT_PUBLIC_SITE_URL`,
-`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, the public Firebase web config, `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`, `TRUSTED_PROXY_HOPS=2`, and the `GEMINI_API_KEY` secret.
+`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, the public Firebase web config, `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`, `TRUSTED_PROXY_HOPS=2`, `OTHER_VISIBILITY=everyone`, and the `GEMINI_API_KEY` secret.
 
 **Not set yet (commented in `apphosting.yaml`):** `ADMIN_UIDS`, `OPERATOR_NAME`, `CONTACT_EMAIL`, `REPO_URL`, `MOBILEPAY_BOX_URL`, `BILLING_EXPORT_TABLE`.
 The privacy page and support page read these; until they are set, the contact/operator details are simply missing.
@@ -241,6 +242,12 @@ List editor has two tabs: **Wishes** and **List settings** (with a separate red 
 (real costs from a BigQuery billing export, tips typed in by the owner; the bar is hidden when there is no real data, `FUNDING_DEMO=1` shows labelled demo numbers in non-production only),
 privacy page, cookie banner with consent-gated Google Analytics, home-page particle effect (`particle-field.tsx`, dots joined by fading lines, recoloured by clicking near them, respects reduced motion).
 
+**The "Andet" section (`/andet`).** The owner's personal projects, separate from the wishlists and linked only from the footer. First page: `/andet/sange`, Danish songs for children, searchable and filterable by theme, with one page per song and no ads or paid links.
+- **Who can see it:** `OTHER_VISIBILITY` in `apphosting.yaml`. `everyone` = open (now). Anything else, or unset = only the people in `ADMIN_UIDS`: the footer link disappears, the pages contain no content, `/api/other/*` answers 404 to everyone else, and the owner finds the link on `/account`. To hide it: set `ADMIN_UIDS` (the id is at the bottom of `/account`), change `everyone` to `owner`, and push. The source code is public on GitHub either way, so the song list itself is never secret.
+- The section is always `noindex, nofollow` (`app/andet/layout.tsx`). It is not blocked in a robots.txt, because then search engines could not see the noindex.
+- **Songs** live in `lib/server/other/songs.ts`. `lyrics` only when everyone who wrote words and tune died 70+ years ago (`free` = last death year) or for a documented old folk rhyme; a test enforces this. Beware of songs that feel old: "Solen er så rød, mor", "Jeg ved en lærkerede" and "Hør, den lille stær" (Harald Bergstedt, d. 1965) are protected through 2035.
+- Never put personal details about the owner's family there. The section stores no visitor data, so `/privacy` needed no change.
+
 **Language switch.** Flag buttons in the header set a `locale` cookie (1 year, strictly necessary, mentioned on `/privacy`). Without it the browser language decides, Danish by default.
 
 ---
@@ -256,10 +263,11 @@ cd C:\Users\juliu\source\GiveItToMePlz\app
 npm.cmd run dev                 # http://localhost:3000 (set AUTH_MODE=dev, NEXT_PUBLIC_AUTH_MODE=dev, DATA_BACKEND=memory for a local dev login)
 npm.cmd run lint
 npx.cmd tsc --noEmit
-npm.cmd test                    # Vitest (about 320 tests)
+npm.cmd test                    # Vitest (about 365 tests)
 npm.cmd run build               # production build, run before pushing larger changes
 npm.cmd run emulators           # Firestore :8081, Auth :9099, UI :4000 (needs Java 21+)
-npm.cmd run test:emulator       # also runs repository contract tests; note: needs a firebase-tools version compatible with the installed JDK
+npm.cmd run test:emulator       # also runs repository contract tests. The latest firebase-tools needs Java 25; with the installed JDK 21 use:
+npx.cmd -y firebase-tools@14 emulators:exec --only firestore "npx vitest run src/lib/repository"
 ```
 
 Before every push run lint, `tsc --noEmit`, tests and (for bigger changes) the build. Commit to `main` and push.
@@ -284,7 +292,7 @@ That is how the instant-502 caused by the corrupted secret was found. `gcloud` i
 Every user-visible string goes through `src/lib/i18n`. Never hardcode UI text.
 
 - Messages live in `src/lib/i18n/messages/<area>.ts` as `defineArea({ da: {...}, en: {...} })`. Danish is the source of truth; **English must have exactly the same keys** (the compiler enforces this).
-  Areas: `common, home, auth, lists, visitor, trust, people, support, privacy, api, saved`.
+  Areas: `common, home, auth, lists, visitor, trust, people, support, privacy, api, saved, other`.
 - Use keys as `t("area.key")` with `{placeholders}`; use `rich()` when a message contains links.
 - Client components: `const { t, rich, locale } = useT()` from `@/lib/i18n/client`. Server components and pages: `await getT()` from `@/lib/i18n/server`. Route handlers: `translatorFor(request)`.
 - API error **codes** stay stable and machine-readable; only the human message is localised. UI maps `error.code` to a translation, falling back to `common.genericError`.
