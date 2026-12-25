@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanProductUrl } from "./amazon";
 
 const httpUrl = z
   .string()
@@ -17,6 +18,9 @@ const optionalUrl = z
   .union([httpUrl, z.literal("")])
   .nullish()
   .transform((value) => (value ? value : null));
+
+/** Product links are stored in their clean form, without Amazon's tracking parameters. */
+const optionalProductUrl = optionalUrl.transform((value) => (value ? cleanProductUrl(value) : null));
 
 const optionalDate = z
   .union([z.iso.date(), z.literal("")])
@@ -51,7 +55,7 @@ export type Priority = z.infer<typeof prioritySchema>;
 
 export const wishInputSchema = z.object({
   title: z.string().trim().min(1).max(150),
-  url: optionalUrl,
+  url: optionalProductUrl,
   imageUrl: optionalUrl,
   price: price.nullish().transform((value) => value ?? null),
   note: z.string().trim().max(500).default(""),
@@ -63,7 +67,7 @@ export type WishInput = z.infer<typeof wishInputSchema>;
 export const wishPatchSchema = z
   .object({
     title: z.string().trim().min(1).max(150),
-    url: optionalUrl,
+    url: optionalProductUrl,
     imageUrl: optionalUrl,
     price: price.nullable(),
     note: z.string().trim().max(500),

@@ -83,6 +83,15 @@ describe("POST /api/lookup/link", () => {
     },
   );
 
+  it("answers for Amazon from the link alone, without opening the page", async () => {
+    const url = "https://www.amazon.de/-/da/gp/product/B0CZXM4HD8/ref=ox_sc_act_title_1?smid=A3JWKAKR8XB7XF&th=1";
+    const response = await linkRoute.POST(req("POST", { url }, alice));
+    expect(response.status).toBe(200);
+    expect((await response.json()).info).toEqual({
+      title: null, imageUrl: null, price: null, priceSource: null, currency: null, store: "amazon.de", unreadable: true, url: null,
+    });
+  });
+
   it("validates the body and rate limits per user", async () => {
     expect((await linkRoute.POST(req("POST", {}, alice))).status).toBe(400);
     const statuses: number[] = [];
@@ -143,6 +152,18 @@ describe("POST /api/lookup/cheapest", () => {
     const capped = await cheapestRoute.POST(req("POST", body, { authorization: "Bearer dev:carol" }));
     expect(capped.status).toBe(429);
     expect((await capped.json()).error.code).toBe("daily_limit");
+  });
+});
+
+describe("clean links", () => {
+  it("stores an Amazon link without tracking, on create and on edit", async () => {
+    const listId = await newList();
+    const long = "https://www.amazon.de/-/da/gp/product/B0CZXM4HD8/ref=ox_sc_act_title_1?smid=A3JWKAKR8XB7XF&th=1";
+    const created = await wishesRoute.POST(req("POST", { title: "W", url: long }, alice), ctx({ id: listId }));
+    const { wish } = await created.json();
+    expect(wish.url).toBe("https://www.amazon.de/dp/B0CZXM4HD8");
+    const patched = await wishRoute.PATCH(req("PATCH", { url: long.replace("B0CZXM4HD8", "B000000001") }, alice), ctx({ id: listId, wishId: wish.id }));
+    expect((await patched.json()).wish.url).toBe("https://www.amazon.de/dp/B000000001");
   });
 });
 

@@ -149,7 +149,10 @@ export function PriceCompare({
               <li key={`${offer.store}-${offer.price}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2">
                 <div className="min-w-0 flex-1 basis-44">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-stone-900">
-                    <span>{formatPrice(offer.price, locale)}</span>
+                    <span>
+                      {offer.original && `${t("lists.price.approx")} `}
+                      {formatPrice(offer.price, locale)}
+                    </span>
                     {saving !== null && !suspiciouslyLow(currentPrice, offer.price) && (
                       <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
                         {t("lists.compare.saves", { saving: formatPrice(saving, locale) })}

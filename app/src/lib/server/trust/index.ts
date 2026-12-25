@@ -1,5 +1,6 @@
 import "server-only";
 import { parse } from "tldts";
+import { isAmazonLink } from "@/lib/amazon";
 import type { SiteCheck, SiteFact } from "@/lib/domain";
 import { aiConfigured, askGemini } from "../ai/gemini";
 import { parsePublicUrl, safeFetchText, UnsafeUrlError } from "../net/safe-fetch";
@@ -63,10 +64,12 @@ async function collect(rawUrl: string, deps: SiteCheckDeps, cacheKey: string): P
   const startedAt = now();
   const url = parsePublicUrl(rawUrl);
   const inputInfo = registrableOf(url.hostname);
+  // Amazon does not allow automated reading of its pages; it is a known retailer, so the check does without.
+  const unreadable = isAmazonLink(rawUrl);
 
   const ageForInput = domainAgeFor(inputInfo.domain, now(), deps.fetchImpl, deps.whoisImpl);
   const [page, inputAge] = await Promise.all([
-    withTimeout(readProductPage(url.toString(), deps.fetchText ?? safeFetchText), FACTS_BUDGET_MS - 2000, null),
+    unreadable ? null : withTimeout(readProductPage(url.toString(), deps.fetchText ?? safeFetchText), FACTS_BUDGET_MS - 2000, null),
     ageForInput,
   ]);
 
@@ -95,7 +98,7 @@ async function collect(rawUrl: string, deps: SiteCheckDeps, cacheKey: string): P
   const check: SiteCheck = { level, host, checkedAt: new Date(now()).toISOString(), facts, summary };
 
   // Failed page reads are probably temporary, and redirecting links belong to the shop they lead to, not to the link host.
-  if (page && sameShop) {
+  if ((page || unreadable) && sameShop) {
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
     cache.set(cacheKey, { at: now(), value: check });
   }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAmazonShortLink } from "@/lib/amazon";
 import { translatorFor } from "@/lib/i18n/server";
 import { authenticate } from "@/lib/server/auth";
 import { json, parseBody, problem, unauthorized } from "@/lib/server/http";
@@ -19,8 +20,10 @@ export async function POST(request: Request) {
   if ("response" in body) return body.response;
 
   try {
-    const { title, imageUrl, price, priceSource, currency, store } = await lookupLink(body.data.url);
-    return json({ info: { title, imageUrl, price, priceSource, currency, store } });
+    const { title, imageUrl, price, priceSource, currency, store, unreadable, finalUrl } = await lookupLink(body.data.url);
+    // Amazon's share links are replaced by the product link they stand for; other links stay exactly as pasted.
+    const url = isAmazonShortLink(body.data.url) ? finalUrl : null;
+    return json({ info: { title, imageUrl, price, priceSource, currency, store, unreadable, url } });
   } catch (error) {
     const { t } = translatorFor(request);
     if (error instanceof UnsafeUrlError) return problem(400, "unsafe_url", t("api.unsafeUrl"));

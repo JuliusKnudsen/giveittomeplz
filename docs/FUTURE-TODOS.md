@@ -23,25 +23,6 @@ The owner also wants an explicit **button** for it, for example "Tjek om den er 
 
 ---
 
-## 2. Amazon links like the one below must work
-
-Example that does not work today:
-`https://www.amazon.de/-/da/gp/product/B0CZXM4HD8/ref=ox_sc_act_title_1?smid=A3JWKAKR8XB7XF&th=1`
-
-**Not yet investigated.** Suspected causes, to verify one by one:
-- Amazon blocks or challenges server-side requests (bot protection, captcha page, HTTP 503/429), so `safeFetchText` gets no usable page. Amazon product pages are also built so that the price is often not in JSON-LD or Open Graph tags, which is all `extractLinkInfo` reads.
-- The long URL (`/-/da/` locale segment, `ref=` and `smid=` tracking, `th=1`) may trip validation or confuse the lookup. Try normalising Amazon links to `https://www.amazon.<tld>/dp/<ASIN>` before fetching and before saving.
-- The price may be in EUR; the lookup only accepts DKK on `.dk` hosts and does not convert other currencies (`lib/server/lookup/extract.ts`), so a EUR price is deliberately left empty ("Prisen står i EUR").
-
-**Ideas**
-- Normalise any Amazon URL to its canonical `/dp/<ASIN>` form (store the clean link, keep the title/image lookup).
-- If the page cannot be read, fall back to the AI price search (it already finds Amazon.de prices, sometimes via idealo.de) and show EUR → DKK with the euro amount, labelled as an estimate.
-- Make sure the shop check ("AI-screening") treats Amazon sensibly: it should be a known retailer (check `lib/server/trust/retailers.ts` for the `amazon.*` entries).
-- Do not hammer Amazon while testing; add a test with a captured page fixture rather than live requests.
-- Related files: `lib/server/lookup/link.ts`, `lib/server/lookup/extract.ts`, `lib/server/net/safe-fetch.ts`, `lib/server/trust/*`, `components/wish-form.tsx`.
-
----
-
 ## 3. "Brug prisen" should also replace the wish's link, clearly
 
 **Goal.** When the comparison lists other shops and the owner presses **Brug prisen**, the wish should be able to switch to that shop completely: the price **and** the product link, so the saved wish points to where that price was found.

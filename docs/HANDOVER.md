@@ -29,8 +29,8 @@ Live site: **https://giveittomeplz.dk**
 - The owner is a hobbyist builder (Danish, GitHub user `JuliusKnudsen`), not a professional developer. Explain things plainly.
   They do the steps that need their own accounts, payments or logins; the assistant does everything else.
 - **Respond concisely.** Lead with the result, then what they must do (if anything).
-- **Commit to `main` and push to `origin main` after every set of changes**, with a clear message and this trailer:
-  `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
+- **Commit to `main` and push to `origin main` after every set of changes**, with a clear message. An assistant that adds a co-author trailer uses its own
+  identity, never another assistant's.
 - Never paste or request secrets in chat. They once pasted API keys into chat; those were treated as exposed and should be rotated (see section 13).
 - They care about: a calm, uncluttered UI; things that are "not annoying" (for example bulk-deleting old lists); honesty in public texts.
 - Prefer TypeScript. Prefer built-in/official tooling and existing patterns over new dependencies.
@@ -212,6 +212,7 @@ List editor has two tabs: **Wishes** and **List settings** (with a separate red 
 - The price shown is the price **including VAT (moms)**. Prices marked ex-VAT, or an unlabelled amount exactly 1/1.25 of another, are ignored (this fixed a real bug: 479.20 instead of 599).
 - A price the owner types **always wins** (veto). The UI shows beneath the price where it came from: manual, fetched from the link, or AI-read.
 - `priceInfo.source` is `manual | link | ai`. `ai` means Gemini (no tools) picked the price out of page text we fetched; accepted only if that number appears in the text.
+- **Amazon pages are never requested.** Tested 2026-12-25: Amazon answers our server with HTTP 503 and a page saying automated access needs their agreement, for the long and the clean link alike. We respect that instead of working around it. `lib/amazon.ts` turns every Amazon product link into `https://www.amazon.<tld>/dp/<ASIN>` (in the form and, for saving, in `lib/domain.ts`); links from the Amazon app's share button (`amzn.eu`, `amzn.to`, `a.co`) are resolved by reading the redirect only. The name is taken from the link when it carries one, otherwise the owner types it and the AI price comparison finds an indicative price (EUR shown converted as "ca."). The shop check rates Amazon as a known retailer without opening the page. The only allowed way to read Amazon data directly is their Product Advertising API (needs an approved partner account).
 - All fetching of user-supplied URLs goes through `lib/server/net/safe-fetch.ts` (SSRF guard: blocks private/metadata addresses, validates redirects, resolves DNS at connect time). **Never fetch user URLs any other way.**
 
 **AI price comparison (background, includes Amazon.de).** `components/price-compare.tsx` + `lib/server/lookup/cheapest.ts` + `app/api/lookup/cheapest`.

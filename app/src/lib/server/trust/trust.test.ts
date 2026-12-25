@@ -26,6 +26,19 @@ const keys = (facts: SiteFact[]) => facts.map((fact) => fact.key);
 const fact = (key: string, tone: SiteFact["tone"] = "neutral"): SiteFact => ({ key, tone });
 const good = (...names: string[]) => names.map((name) => fact(name, "good"));
 
+describe("shops that do not allow automated reading", () => {
+  it("rates Amazon as a known retailer without opening its page", async () => {
+    clearSiteCheckCache();
+    const fetchText = vi.fn();
+    const fetchImpl = vi.fn(async () => new Response("{}", { status: 404 })) as unknown as typeof fetch;
+    const deps = { fetchText: fetchText as unknown as typeof safeFetchText, fetchImpl, askImpl: null };
+    const check = await checkSite("https://www.amazon.de/dp/B0CZXM4HD8", deps);
+    expect(check).toMatchObject({ level: "good", host: "amazon.de" });
+    expect(fetchText).not.toHaveBeenCalled();
+    clearSiteCheckCache();
+  });
+});
+
 describe("readPage", () => {
   it("collects visible text and link targets, skipping scripts, styles and comments", () => {
     const page = readPage('<style>.a{}</style><!-- hidden --><script>kontakt()</script><a href="/Kontakt-Os">Hello</A><p>World&nbsp;!</p>');

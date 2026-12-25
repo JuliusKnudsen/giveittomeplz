@@ -12,6 +12,7 @@ import { SiteBadge } from "@/components/site-badge";
 import { StarBadge } from "@/components/star-badge";
 import { WishForm, type WishFormValues } from "@/components/wish-form";
 import { WishImage } from "@/components/wish-image";
+import { isAmazonLink } from "@/lib/amazon";
 import { api, ApiError } from "@/lib/api-client";
 import type { OwnerWish, Visibility, WishList } from "@/lib/domain";
 import { useT } from "@/lib/i18n/client";
@@ -220,7 +221,7 @@ function Editor({ listId }: { listId: string }) {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-                    {wish.autoPrice && wish.url && (
+                    {wish.autoPrice && wish.url && !isAmazonLink(wish.url) && (
                       <button type="button" className="btn-secondary" onClick={() => void refreshPrice(wish)}>
                         {t("lists.editor.updatePrice")}
                       </button>

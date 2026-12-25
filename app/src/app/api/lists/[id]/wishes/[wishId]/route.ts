@@ -3,7 +3,7 @@ import { isValidId } from "@/lib/ids";
 import { getRepository } from "@/lib/repository";
 import { requireOwnedList } from "@/lib/server/guards";
 import { json, notFound, parseBody } from "@/lib/server/http";
-import { linkPriceUpdate } from "@/lib/server/lookup/link";
+import { linkPriceUpdate, storableUrl } from "@/lib/server/lookup/link";
 import { hit } from "@/lib/server/rate-limit";
 import { siteCheckForUrl } from "@/lib/server/trust";
 
@@ -20,6 +20,7 @@ export async function PATCH(request: Request, { params }: Context) {
 
   const repository = getRepository();
   let patch: WishUpdate = body.data;
+  if (patch.url) patch = { ...patch, url: await storableUrl(patch.url) };
 
   // Refresh the price from the link when the owner turns automatic prices on or changes the link,
   // and re-check the shop whenever the link changes.

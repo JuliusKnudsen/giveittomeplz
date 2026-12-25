@@ -3,7 +3,7 @@ import { translatorFor } from "@/lib/i18n/server";
 import { getRepository } from "@/lib/repository";
 import { requireOwnedList } from "@/lib/server/guards";
 import { json, notFound, parseBody } from "@/lib/server/http";
-import { linkPriceUpdate } from "@/lib/server/lookup/link";
+import { linkPriceUpdate, storableUrl } from "@/lib/server/lookup/link";
 import { hit } from "@/lib/server/rate-limit";
 import { siteCheckForUrl } from "@/lib/server/trust";
 
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   let input: WishCreate = body.data;
   if (input.url) {
-    const url = input.url;
+    const url = await storableUrl(input.url);
     const wantsPrice = input.autoPrice && hit(`lookup-link:${owned.user.uid}`, 20, 60_000).ok;
     const wantsCheck = hit(`lookup-site:${owned.user.uid}`, 20, 60_000).ok;
     // Both lookups read the same page, so they run side by side and the page is fetched once thanks to caching.
@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       wantsPrice ? linkPriceUpdate(url) : null,
       wantsCheck ? siteCheckForUrl(url) : null,
     ]);
-    input = { ...input, ...found, siteCheck };
+    input = { ...input, url, ...found, siteCheck };
   }
 
   const wish = await repository.addWish(id, input);

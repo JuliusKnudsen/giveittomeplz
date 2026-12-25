@@ -97,6 +97,8 @@ export const lists = defineArea({
     "lookup.otherCurrency": "Prisen står i {currency}, så den er ikke indsat. Skriv den selv.",
     "lookup.noPrice": "Fandt ingen pris på siden. Skriv den selv, eller lad feltet stå tomt – så prøver vi igen, når du gemmer.",
     "lookup.noPriceManual": "Fandt ingen pris på siden, så din egen pris er beholdt.",
+    "lookup.amazon":
+      "Amazon lader os ikke læse deres sider, så vi kan ikke hente navn, billede og pris. Skriv navnet, så kan prissammenligningen nedenfor finde en vejledende pris.",
     "lookup.failed": "Kunne ikke hente fra linket.",
 
     "cheapest.failed": "Prissammenligningen mislykkedes.",
@@ -228,6 +230,8 @@ export const lists = defineArea({
     "lookup.otherCurrency": "The price is in {currency}, so it wasn't filled in. Type it yourself.",
     "lookup.noPrice": "Found no price on the page. Type it yourself, or leave the field empty and we'll try again when you save.",
     "lookup.noPriceManual": "Found no price on the page, so your own price was kept.",
+    "lookup.amazon":
+      "Amazon doesn't let us read its pages, so we can't fetch the name, picture and price. Type the name, and the price comparison below can find an indicative price.",
     "lookup.failed": "Couldn't fetch from the link.",
 
     "cheapest.failed": "The price comparison failed.",

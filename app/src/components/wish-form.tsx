@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { amazonTitle, cleanProductUrl, isAmazonShortLink } from "@/lib/amazon";
 import type { OwnerWish, SiteCheck } from "@/lib/domain";
 import { api, ApiError } from "@/lib/api-client";
 import { formatPrice } from "@/lib/format";
@@ -91,6 +92,7 @@ export function WishForm({
     try {
       const { info } = await api<{ info: LinkInfo }>("/api/lookup/link", { method: "POST", body: { url: target }, token: await getToken() });
       if (currentTarget.current !== target) return;
+      if (info.url && info.url !== target) replaceUrl(info.url);
       if (info.title) setTitle((current) => (current.trim() ? current : (info.title ?? current)));
       if (info.imageUrl) setImageUrl((current) => (current.trim() ? current : (info.imageUrl ?? current)));
 
@@ -107,7 +109,9 @@ export function WishForm({
           setPrice("");
           setAutoSource(null);
         }
-        message = info.currency
+        message = info.unreadable
+          ? t("lists.lookup.amazon")
+          : info.currency
           ? t("lists.lookup.otherCurrency", { currency: info.currency })
           : t(takeOver ? "lists.lookup.noPriceManual" : "lists.lookup.noPrice");
       }
@@ -132,10 +136,26 @@ export function WishForm({
     }
   }
 
+  /** Swaps in a cleaner link to the same product, which needs no new price lookup. */
+  function replaceUrl(value: string) {
+    setUrl(value);
+    currentTarget.current = value;
+    lookedUp.current = value;
+    void checkSite(value);
+  }
+
   function startLookups(value: string) {
-    const target = lookupTarget(value);
+    const complete = lookupTarget(value);
+    const target = complete && cleanProductUrl(complete);
+    if (target && target !== complete) {
+      const name = amazonTitle(value);
+      if (name) setTitle((current) => (current.trim() ? current : name));
+      setUrl(target);
+      currentTarget.current = target;
+    }
     if (shouldStartLookup(target, lookedUp.current)) void lookupLink(target);
-    if (shouldStartLookup(target, checked.current)) void checkSite(target);
+    // A share link is swapped for the product link first, and the shop is checked then.
+    if (shouldStartLookup(target, checked.current) && !isAmazonShortLink(target)) void checkSite(target);
   }
 
   function changeUrl(value: string) {

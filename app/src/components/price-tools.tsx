@@ -33,4 +33,8 @@ export interface LinkInfo {
   priceSource: "link" | "ai" | null;
   currency: string | null;
   store: string;
+  /** The shop does not let us read its pages (Amazon). */
+  unreadable: boolean;
+  /** A better link to use instead of the pasted one, or null. */
+  url: string | null;
 }

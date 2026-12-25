@@ -194,6 +194,26 @@ function requestOnce(url: URL, options: ResolvedOptions) {
   });
 }
 
+/**
+ * Reads where a link shortener or redirect service points, one step at a time, without opening the page it leads to.
+ * Only hosts accepted by `isRedirector` are contacted. Returns null when it does not end at another public address.
+ */
+export async function resolveRedirect(
+  rawUrl: string,
+  isRedirector: (url: string) => boolean,
+  overrides: SafeFetchOptions = {},
+): Promise<string | null> {
+  const options: ResolvedOptions = { ...DEFAULTS, allowPrivate: false, ...overrides };
+  let url = parsePublicUrl(rawUrl, { allowPrivate: options.allowPrivate });
+  for (let hop = 0; hop <= options.maxRedirects; hop++) {
+    if (!isRedirector(url.toString())) return url.toString();
+    const { status, headers } = await requestOnce(url, options);
+    if (status < 300 || status >= 400 || !headers.location) return null;
+    url = parsePublicUrl(new URL(String(headers.location), url).toString(), { allowPrivate: options.allowPrivate });
+  }
+  return null;
+}
+
 /** Fetches an HTML page a user pointed us at, without letting them reach internal systems. */
 export async function safeFetchText(rawUrl: string, overrides: SafeFetchOptions = {}): Promise<SafeFetchResult> {
   const options: ResolvedOptions = { ...DEFAULTS, allowPrivate: false, ...overrides };

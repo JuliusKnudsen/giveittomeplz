@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FetchFailedError, guardedLookup, isPublicAddress, parsePublicUrl, safeFetchText, UnsafeUrlError } from "./safe-fetch";
+import { FetchFailedError, guardedLookup, isPublicAddress, parsePublicUrl, resolveRedirect, safeFetchText, UnsafeUrlError } from "./safe-fetch";
 
 describe("isPublicAddress", () => {
   it.each([
@@ -144,6 +144,15 @@ describe("safeFetchText", () => {
     await expect(safeFetchText(`${base}/missing`, local)).rejects.toBeInstanceOf(FetchFailedError);
     await expect(safeFetchText(`${base}/loop`, local)).rejects.toThrow(/redirects/);
     await expect(safeFetchText(`${base}/slow`, { ...local, timeoutMs: 300 })).rejects.toBeInstanceOf(FetchFailedError);
+  });
+
+  it("reads where a redirect points without opening the target", async () => {
+    const isRedirector = (url: string) => url.endsWith("/redirect") || url.endsWith("/loop");
+    expect(await resolveRedirect(`${base}/redirect`, isRedirector, local)).toBe(`${base}/page`);
+    expect(await resolveRedirect(`${base}/page`, isRedirector, local)).toBe(`${base}/page`);
+    expect(await resolveRedirect(`${base}/loop`, isRedirector, local)).toBeNull();
+    expect(await resolveRedirect(`${base}/missing`, () => true, local)).toBeNull();
+    await expect(resolveRedirect(`${base}/redirect`, isRedirector)).rejects.toBeInstanceOf(UnsafeUrlError);
   });
 
   it("stops reading after the size limit", async () => {
