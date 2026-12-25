@@ -27,8 +27,8 @@ export function SiteHeader() {
                 {t("common.header.myLists")}
               </Link>
               {showOther && (
-                <Link href="/andet" className="btn-ghost px-3">
-                  {t("other.title")}
+                <Link href="/andet/sange" className="btn-ghost px-3">
+                  {t("other.menu")}
                 </Link>
               )}
               <Link href="/account" className="btn-ghost px-3">

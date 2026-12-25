@@ -13,7 +13,7 @@ const findSong = (id: string) => SONGS.find((song) => song.id === id);
 export async function generateMetadata({ params }: PageProps<"/andet/sange/[id]">): Promise<Metadata> {
   const { t } = await getT();
   const song = otherIsPublic() ? findSong((await params).id) : undefined;
-  return { title: song?.title ?? t("other.title") };
+  return { title: song?.title ?? t("other.menu") };
 }
 
 export default async function SongPage({ params }: PageProps<"/andet/sange/[id]">) {

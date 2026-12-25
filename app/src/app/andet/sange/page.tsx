@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
-  return { title: t(otherIsPublic() ? "other.songs.title" : "other.title") };
+  return { title: t(otherIsPublic() ? "other.songs.title" : "other.menu") };
 }
 
 export default function SongsPage() {

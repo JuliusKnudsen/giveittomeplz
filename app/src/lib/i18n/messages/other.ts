@@ -4,6 +4,7 @@ import { defineArea } from "./define";
 export const other = defineArea({
   da: {
     "title": "Andet",
+    "menu": "Børnesange",
     "intro": "Små personlige projekter, der ikke har noget med ønskelisterne at gøre. Uden reklamer, som resten af siden.",
     "back": "← Andet",
     "onlyYou": "(låst: kun for særlige brugere)",
@@ -56,6 +57,7 @@ export const other = defineArea({
   },
   en: {
     "title": "Other",
+    "menu": "Børnesange",
     "intro": "Small personal projects that have nothing to do with the wishlists. No ads, like the rest of the site.",
     "back": "← Other",
     "onlyYou": "(locked: only for special users)",

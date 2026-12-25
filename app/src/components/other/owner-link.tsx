@@ -10,8 +10,8 @@ export function OwnerOtherLink() {
   if (!useOtherAccess()) return null;
   return (
     <p className="text-sm text-stone-500">
-      <Link href="/andet" className="underline underline-offset-2 hover:text-stone-800">
-        {t("other.title")}
+      <Link href="/andet/sange" className="underline underline-offset-2 hover:text-stone-800">
+        {t("other.menu")}
       </Link>{" "}
       {t("other.onlyYou")}
     </p>
