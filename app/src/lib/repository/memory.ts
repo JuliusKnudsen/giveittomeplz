@@ -37,6 +37,7 @@ export class MemoryRepository implements Repository {
   private wishes = new Map<string, Map<string, Wish>>();
   private profiles = new Map<string, ProfileDoc>();
   private tips: TipsByMonth = {};
+  private songTexts = new Map<string, Map<string, string>>();
   private saved = new Map<string, Map<string, SavedList>>();
 
   async createList(ownerId: string, input: ListInput): Promise<WishList> {
@@ -200,6 +201,17 @@ export class MemoryRepository implements Repository {
       if (summary) summaries.push(summary);
     }
     return summaries.sort(bySavedAtDesc);
+  }
+
+  async getSongTexts(uid: string): Promise<Record<string, string>> {
+    return Object.fromEntries(this.songTexts.get(uid) ?? []);
+  }
+
+  async setSongText(uid: string, songId: string, lyrics: string | null): Promise<void> {
+    const texts = this.songTexts.get(uid) ?? new Map<string, string>();
+    if (lyrics === null) texts.delete(songId);
+    else texts.set(songId, lyrics);
+    this.songTexts.set(uid, texts);
   }
 
   async getTips(): Promise<TipsByMonth> {

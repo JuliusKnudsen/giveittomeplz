@@ -15,9 +15,14 @@ export interface Song {
    * "traditional" for a documented old folk rhyme without a known author. Required together with `lyrics`.
    */
   free?: number | "traditional";
+  /** True when `lyrics` is the signed-in user's own private copy, which nobody else can see. */
+  own?: boolean;
   /** A page about the song without advertising. */
   link: string;
 }
+
+/** The longest text a user can save for themselves. Even with Danish letters it fits the API's size limit. */
+export const MAX_SONG_TEXT = 8000;
 
 /** Copyright in Denmark lasts until the end of the 70th year after the last author's death (ophavsretsloven § 63). */
 export function isPublicDomain(free: Song["free"], year: number): boolean {

@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useT } from "@/lib/i18n/client";
 import { useAuth } from "./auth-provider";
 import { LanguageSwitch } from "./language-switch";
+import { useOtherAccess } from "./other/use-other-access";
 
 export function SiteHeader() {
   const { user, signOut } = useAuth();
   const { t } = useT();
+  const showOther = useOtherAccess();
 
   return (
     <header className="border-b border-stone-200/70 bg-white/60 backdrop-blur">
@@ -24,6 +26,11 @@ export function SiteHeader() {
               <Link href="/dashboard" className="btn-ghost px-3">
                 {t("common.header.myLists")}
               </Link>
+              {showOther && (
+                <Link href="/andet" className="btn-ghost px-3">
+                  {t("other.title")}
+                </Link>
+              )}
               <Link href="/account" className="btn-ghost px-3">
                 {t("common.header.account")}
               </Link>

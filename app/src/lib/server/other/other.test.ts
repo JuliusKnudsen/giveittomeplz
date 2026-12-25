@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as otherRoute from "@/app/api/other/route";
 import * as songsRoute from "@/app/api/other/songs/route";
-import { filterSongs, isPublicDomain, SONG_THEMES } from "@/lib/songs";
+import * as songRoute from "@/app/api/other/songs/[id]/route";
+import { filterSongs, isPublicDomain, SONG_THEMES, type Song } from "@/lib/songs";
 import { isAdmin } from "../admin";
 import { SONGS } from "./songs";
 
@@ -16,7 +17,9 @@ describe("the song collection", () => {
       if (song.free === "traditional") expect(song.words, song.id).toBeNull();
     }
     // Often mistaken for old songs: Harald Bergstedt died in 1965.
-    expect(SONGS.some((song) => song.words?.includes("Bergstedt"))).toBe(false);
+    for (const id of ["solen-er-saa-roed-mor", "jeg-ved-en-laerkerede"]) {
+      expect(SONGS.find((song) => song.id === id)).not.toHaveProperty("lyrics");
+    }
   });
 
   it("counts 70 full years after the last author's death", () => {
@@ -75,6 +78,35 @@ describe("who may see the section", () => {
       expect((await route.GET(as())).status).toBe(404);
     }
     expect(isAdmin("dev-friend")).toBe(false);
+  });
+
+  it("keeps a special user's own text private to them", async () => {
+    process.env.SPECIAL_UIDS = "dev-friend";
+    const put = (name: string | undefined, id: string, lyrics: unknown) =>
+      songRoute.PUT(
+        new Request("http://localhost/api/other/songs/x", { method: "PUT", body: JSON.stringify({ lyrics }), headers: name ? { authorization: `Bearer dev:${name}` } : {} }),
+        { params: Promise.resolve({ id }) },
+      );
+    const read = async (name?: string) => {
+      const { songs } = (await (await songsRoute.GET(as(name))).json()) as { songs: Song[] };
+      return songs.find((song) => song.id === "se-min-kjole")!;
+    };
+
+    expect((await put("friend", "se-min-kjole", " La la  \r\nla\n\n\n\nTra ")).status).toBe(200);
+    expect(await read("friend")).toMatchObject({ lyrics: "La la\nla\n\nTra", own: true });
+    // Not even the owner sees it, and nobody does when the section is opened to all.
+    expect(await read("owner")).not.toHaveProperty("lyrics");
+    process.env.OTHER_VISIBILITY = "everyone";
+    expect(await read()).not.toHaveProperty("lyrics");
+    expect(await read("someone")).not.toHaveProperty("lyrics");
+
+    for (const name of [undefined, "someone"]) expect((await put(name, "se-min-kjole", "x")).status).toBe(404);
+    expect((await put("friend", "findes-ikke", "x")).status).toBe(404);
+    expect((await put("friend", "mester-jakob", "x")).status).toBe(404);
+    expect((await put("friend", "se-min-kjole", "x".repeat(8001))).status).toBe(400);
+    expect((await put("friend", "se-min-kjole", "æ\n".repeat(4000))).status).toBe(200);
+    expect((await put("friend", "se-min-kjole", " ")).status).toBe(200);
+    expect(await read("friend")).not.toHaveProperty("lyrics");
   });
 
   it("is everyone when OTHER_VISIBILITY=everyone", async () => {

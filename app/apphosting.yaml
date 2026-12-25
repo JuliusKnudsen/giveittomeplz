@@ -74,8 +74,9 @@ env:
     value: special
     availability: [RUNTIME]
   # Comma-separated Firebase user ids. Gives access to "Andet" only, no admin rights.
-  # - variable: SPECIAL_UIDS
-  #   value: uid1,uid2
+  - variable: SPECIAL_UIDS
+    value: Qo8ODpcUMVTj81kynp8Jj83w9yH2
+    availability: [RUNTIME]
   # - variable: ADMIN_UIDS
   #   value: your-firebase-uid
   # - variable: MOBILEPAY_BOX_URL

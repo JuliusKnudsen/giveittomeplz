@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useT } from "@/lib/i18n/client";
 import type { Song } from "@/lib/songs";
+import { OwnTextForm } from "./own-text-form";
 
-export function SongView({ song }: { song: Song }) {
+export function SongView({ song, onSaved }: { song: Song; onSaved?: (lyrics: string | null) => void }) {
   const { t } = useT();
   const site = new URL(song.link).hostname.includes("wikisource") ? "Wikisource" : "Wikipedia";
 
@@ -34,6 +35,8 @@ export function SongView({ song }: { song: Song }) {
         <p className="rounded-xl bg-stone-100 p-4 text-stone-700">{t("other.song.noLyrics")}</p>
       )}
 
+      {onSaved && (song.own || !song.lyrics) && <OwnTextForm song={song} onSaved={onSaved} />}
+
       <footer className="space-y-3 border-t border-stone-200 pt-4 text-sm text-stone-500">
         <a href={song.link} target="_blank" rel="noreferrer noopener" className={song.lyrics ? "underline" : "btn-primary"}>
           {t("other.song.link", { site })}
@@ -41,6 +44,7 @@ export function SongView({ song }: { song: Song }) {
         {song.free !== undefined && song.lyrics && (
           <p>{song.free === "traditional" ? t("other.song.freeTraditional") : t("other.song.freeYear", { year: song.free })}</p>
         )}
+        {song.own && <p>{t("other.own.note")}</p>}
       </footer>
     </article>
   );

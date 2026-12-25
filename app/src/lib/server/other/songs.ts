@@ -4,7 +4,8 @@ import type { Song } from "@/lib/songs";
 /**
  * Danish songs for children, sorted by title. Full lyrics are included only when everyone who wrote the words and the
  * tune died at least 70 years ago, or for documented old folk rhymes. Checked 2026-12-25 against Danish Wikisource
- * (texts, years) and Wikipedia (authors, and the texts not on Wikisource); spelling is lightly modernised. When in doubt: no `lyrics`, only the link.
+ * (texts, years) and Wikipedia (authors, and the texts not on Wikisource); spelling is lightly modernised. When in doubt: no `lyrics`, only the link;
+ * special users can save their own private copy of those texts, which lives in the database and never here.
  * Links must go to pages without advertising. Nothing personal belongs in this file: the repository is public.
  */
 export const SONGS: Song[] = [
@@ -125,6 +126,22 @@ og drømme sødt om Guds engle små.`,
     music: null,
     themes: ["play"],
     link: "https://da.wikipedia.org/wiki/Der_bor_en_bager_p%C3%A5_N%C3%B8rregade",
+  },
+  {
+    id: "du-som-har-taendt-millioner-af-stjerner",
+    title: "Du, som har tændt millioner af stjerner",
+    words: "Johannes Johansen",
+    music: "Erik Sommer",
+    themes: ["evening"],
+    link: "https://da.wikipedia.org/wiki/Du,_som_har_t%C3%A6ndt_millioner_af_stjerner",
+  },
+  {
+    id: "elefantens-vuggevise",
+    title: "Elefantens vuggevise",
+    words: "Harald H. Lund",
+    music: "Mogens Jermiin Nissen",
+    themes: ["lullaby", "animals"],
+    link: "https://da.wikipedia.org/wiki/Elefantens_vuggevise",
   },
   {
     id: "et-barn-er-foedt-i-betlehem",
@@ -503,6 +520,14 @@ de har hjemme i Trampeland.
 (Fortsæt med Pegeland, Hinkeland, Klappeland, Hoppeland, Nikkeland og Kysseland.)`,
   },
   {
+    id: "jeg-ved-en-laerkerede",
+    title: "Jeg ved en lærkerede",
+    words: "Harald Bergstedt",
+    music: "Carl Nielsen",
+    themes: ["animals", "nature"],
+    link: "https://da.wikipedia.org/wiki/Jeg_ved_en_l%C3%A6rkerede",
+  },
+  {
     id: "lille-peter-edderkop",
     title: "Lille Peter Edderkop",
     words: null,
@@ -518,6 +543,14 @@ Så kom solen
 og tørrede Peters krop.
 Lille Peter Edderkop
 kravled’ atter op.`,
+  },
+  {
+    id: "mariehoenen-evigglad",
+    title: "Mariehønen Evigglad",
+    words: "Halfdan Rasmussen",
+    music: "Vagn Henning Hansen",
+    themes: ["animals", "nature"],
+    link: "https://da.wikipedia.org/wiki/Halfdan_Rasmussen",
   },
   {
     id: "marken-er-mejet",
@@ -619,12 +652,36 @@ du lærte os til Gud vore øjne opslå,
 evindelig være du lovpriset.`,
   },
   {
+    id: "puff-den-magiske-drage",
+    title: "Puff, den magiske drage",
+    words: "Lenny Lipton og Peter Yarrow (original)",
+    music: "Peter Yarrow",
+    themes: ["animals", "play"],
+    link: "https://da.wikipedia.org/wiki/Lenny_Lipton",
+  },
+  {
     id: "paa-loftet-sidder-nissen",
     title: "På loftet sidder nissen med sin julegrød",
     words: null,
     music: null,
     themes: ["christmas"],
     link: "https://da.wikipedia.org/wiki/P%C3%A5_loftet_sidder_nissen_med_sin_julegr%C3%B8d",
+  },
+  {
+    id: "regnvejrsdag-i-november",
+    title: "Regnvejrsdag i november",
+    words: "Ebba Munk Pedersen",
+    music: "Pia Raug",
+    themes: ["nature"],
+    link: "https://da.wikipedia.org/wiki/Regnvejrsdag_i_november",
+  },
+  {
+    id: "se-min-kjole",
+    title: "Se min kjole",
+    words: "Gunnar Nyborg-Jensen",
+    music: "Gunnar Nyborg-Jensen",
+    themes: ["play", "nature"],
+    link: "https://da.wikipedia.org/wiki/Se_min_kjole_(sang)",
   },
   {
     id: "sneflokke-kommer-vrimlende",
@@ -660,6 +717,14 @@ for nu er kålen liggende,
 og nu står tjørnen stikkende
 og spidder sne på piggene,
 og nu kom Kjørmes-Knud!`,
+  },
+  {
+    id: "solen-er-saa-roed-mor",
+    title: "Solen er så rød, mor",
+    words: "Harald Bergstedt",
+    music: "Carl Nielsen",
+    themes: ["lullaby", "evening"],
+    link: "https://da.wikipedia.org/wiki/Solen_er_saa_r%C3%B8d,_Mor",
   },
   {
     id: "spurven-sidder-stum-bag-kvist",

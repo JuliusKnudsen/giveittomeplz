@@ -61,6 +61,11 @@ export interface Repository {
    */
   listSavedLists(uid: string): Promise<SavedListSummary[]>;
 
+  /** The user's own private song texts ("Andet"), by song id. */
+  getSongTexts(uid: string): Promise<Record<string, string>>;
+  /** Null removes the text. */
+  setSongText(uid: string, songId: string, lyrics: string | null): Promise<void>;
+
   /** Tips received per month, entered by the site owner. */
   getTips(): Promise<TipsByMonth>;
   setTip(month: string, amount: number): Promise<void>;

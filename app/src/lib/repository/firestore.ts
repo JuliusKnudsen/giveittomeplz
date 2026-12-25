@@ -41,6 +41,7 @@ type ListDoc = Omit<WishList, "id">;
  *   lists/{listId}/wishes/{wishId}
  *   profiles/{uid}            (only people who opted in to being found)
  *   users/{uid}/savedLists/{listId}   ({ listId, savedAt }, lists this user bookmarked)
+ *   users/{uid}/songTexts/{songId}    ({ lyrics, updatedAt }, private song texts in "Andet")
  *   config/funding            ({ tips: { "YYYY-MM": amount } })
  */
 export class FirestoreRepository implements Repository {
@@ -64,6 +65,10 @@ export class FirestoreRepository implements Repository {
 
   private savedRef(uid: string, listId: string) {
     return this.savedCollection(uid).doc(listId);
+  }
+
+  private songTexts(uid: string) {
+    return this.db.collection("users").doc(uid).collection("songTexts");
   }
 
   private toList(id: string, data: FirebaseFirestore.DocumentData): WishList {
@@ -319,6 +324,17 @@ export class FirestoreRepository implements Repository {
       if (summary) summaries.push(summary);
     });
     return summaries.sort(bySavedAtDesc);
+  }
+
+  async getSongTexts(uid: string): Promise<Record<string, string>> {
+    const snapshot = await this.songTexts(uid).get();
+    return Object.fromEntries(snapshot.docs.map((doc) => [doc.id, (doc.data() as { lyrics: string }).lyrics]));
+  }
+
+  async setSongText(uid: string, songId: string, lyrics: string | null): Promise<void> {
+    const ref = this.songTexts(uid).doc(songId);
+    if (lyrics === null) await ref.delete();
+    else await ref.set({ lyrics, updatedAt: now() });
   }
 
   async getTips(): Promise<TipsByMonth> {

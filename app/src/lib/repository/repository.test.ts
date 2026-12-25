@@ -212,6 +212,17 @@ function repositoryContract(name: string, create: () => Promise<Repository> | Re
       expect(await repo.listSavedLists("nobody")).toEqual([]);
     });
 
+    it("keeps each user's own song texts apart", async () => {
+      const [mine, theirs] = [`singer-${Math.random()}`, `singer-${Math.random()}`];
+      await repo.setSongText(mine, "song-a", "First");
+      await repo.setSongText(mine, "song-a", "Second\n\nverse");
+      await repo.setSongText(mine, "song-b", "Other");
+      expect(await repo.getSongTexts(mine)).toEqual({ "song-a": "Second\n\nverse", "song-b": "Other" });
+      expect(await repo.getSongTexts(theirs)).toEqual({});
+      await repo.setSongText(mine, "song-a", null);
+      expect(await repo.getSongTexts(mine)).toEqual({ "song-b": "Other" });
+    });
+
     it("skips saved lists that were deleted or made private, newest first", async () => {
       const owner = `owner-${Math.random()}`;
       const fan = `fan-${Math.random()}`;
