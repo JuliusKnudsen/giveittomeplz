@@ -83,6 +83,19 @@ describe("parseCheapest", () => {
     expect(result.offers.find((o) => o.store === "Odd")).toBeUndefined();
   });
 
+  it("shows Amazon.de prices with Danish instead of German VAT, whatever the model converted them to", () => {
+    const amazon = (extra: object) =>
+      parseCheapest(response(JSON.stringify({ offers: [{ store: "Amazon.de", price: 588.82, originalAmount: 78.93, originalCurrency: "EUR", ...extra }] }))).offers[0];
+    // Seen 2026-12-25: listed at 78.93 EUR, and Amazon asked 619.83 kr. for delivery to Denmark.
+    expect(Math.abs(amazon({}).price - 619.83)).toBeLessThan(3);
+    expect(amazon({}).original).toEqual({ amount: 78.93, currency: "EUR" });
+    expect(amazon({ germanVat: 7 }).price).toBeCloseTo(687.87, 1);
+    expect(amazon({ germanVat: "?" }).price).toBe(amazon({}).price);
+    // Other shops and amounts already in kroner are left as they are.
+    expect(amazon({ store: "Thomann" }).price).toBe(588.82);
+    expect(amazon({ originalAmount: null, originalCurrency: null }).price).toBe(588.82);
+  });
+
   it("reads shipping and where the price was seen, and never trusts values it does not recognise", () => {
     const result = parseCheapest(
       response(
@@ -162,6 +175,14 @@ describe("findCheapest", () => {
   /** Answers the Amazon.de-only prompt and the general prompt differently. */
   const router = (shops: () => Response | Promise<Response>, amazon: () => Response | Promise<Response>) =>
     vi.fn(async (_url: unknown, init: { body: string }) => (JSON.parse(init.body).input.includes("hos amazon.de, så den kan sammenlignes") ? amazon() : shops()));
+
+  it("searches for the product without the shop's name", async () => {
+    process.env.GEMINI_API_KEY = "secret";
+    const fetchMock = router(() => answer([]), () => answer([{ store: "Amazon.de", price: 600 }]));
+    const result = await findCheapest({ title: "GTA VI (PS5) - POWER.dk", productUrl: "https://www.power.dk/p-1/" }, fetchMock as unknown as typeof fetch);
+    for (const [, init] of fetchMock.mock.calls) expect(JSON.parse(init.body).input).toContain('Produkt: "GTA VI (PS5)"');
+    expect(result.offers[0].verifyUrl).toBe("https://www.amazon.de/s?k=GTA%20VI%20(PS5)");
+  });
 
   it("requires an API key", async () => {
     await expect(findCheapest({ title: "x", productUrl: null }, vi.fn())).rejects.toBeInstanceOf(CheapestNotConfiguredError);

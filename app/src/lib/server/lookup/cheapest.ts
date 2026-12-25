@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { amazonProductId } from "@/lib/amazon";
+import { withoutShopName } from "@/lib/product-title";
 
 export class CheapestNotConfiguredError extends Error {}
 export class CheapestFailedError extends Error {}
@@ -42,6 +43,18 @@ const SEARCH_TIMEOUT_MS = 90_000;
 const isAmazonDe = (offer: { store: string; url: string | null }) =>
   /^https?:\/\/([a-z0-9-]+\.)*amazon\.de(\/|$)/i.test(offer.url ?? "") || /^amazon\.de$/i.test(offer.store.trim());
 
+/** The krone is pegged to the euro and stays within a fraction of a percent of this rate. */
+const DKK_PER_EUR = 7.46;
+const DANISH_VAT = 25;
+
+/**
+ * What a listed Amazon.de price costs a buyer in Denmark. Listed prices include German VAT (19 %, or 7 % for books and
+ * food); at delivery to Denmark Amazon charges Danish VAT instead. Example: 78.93 EUR is shown as 620 kr., not 589 kr.
+ */
+export function amazonPriceInDenmark(euros: number, germanVat: number): number {
+  return Math.round((euros / (100 + germanVat)) * (100 + DANISH_VAT) * DKK_PER_EUR * 100) / 100;
+}
+
 const offerSchema = z.object({
   store: z.string().trim().min(1).max(60),
   price: z.number().finite().gt(0).lt(1_000_000),
@@ -64,6 +77,7 @@ const offerSchema = z.object({
     .trim()
     .regex(/^[A-Za-z]{3}$/)
     .nullish(),
+  germanVat: z.union([z.literal(7), z.literal(19)]).catch(19).default(19),
   // Anything the model gets wrong or leaves out must degrade to "unknown", never reject the whole offer.
   shipping: z.enum(["free", "included", "extra", "unknown"]).catch("unknown").default("unknown"),
   shippingCost: z.number().finite().gt(0).lt(10_000).nullish().catch(null),
@@ -89,7 +103,7 @@ function clean(text: string, max: number) {
 export type SearchFocus = "shops" | "amazon";
 
 const JSON_FORMAT =
-  'Svar KUN med JSON uden forklaring og uden kodeblok, i dette format: {"offers":[{"store":"butiksnavn","price":1234.5,"url":"https://...","originalAmount":null,"originalCurrency":null,"shipping":"unknown","shippingCost":null,"seenOn":null}]}';
+  'Svar KUN med JSON uden forklaring og uden kodeblok, i dette format: {"offers":[{"store":"butiksnavn","price":1234.5,"url":"https://...","originalAmount":null,"originalCurrency":null,"germanVat":19,"shipping":"unknown","shippingCost":null,"seenOn":null}]}';
 
 const SHIPPING_RULES = [
   "shipping angiver om prisen dækker levering til Danmark: 'free' = gratis fragt, 'included' = prisen er allerede inkl. fragt, 'extra' = fragt kommer oveni (angiv da shippingCost i DKK, hvis beløbet fremgår), 'unknown' = det fremgår ikke. Gæt aldrig: brug 'unknown', hvis du ikke har set det.",
@@ -111,7 +125,8 @@ export function buildPrompt(title: string, productUrl: string | null, focus: Sea
       ...product,
       "Søg efter produktet hos amazon.de med almindelige søgninger (fx produktnavnet + 'amazon.de' eller 'amazon.de preis kaufen') og lav højst 3 websøgninger. Brug ikke site:-operatoren.",
       "Find produktet hos amazon.de. Hvis søgeresultaterne viser amazon.de-prisen (eller en tydelig pris for amazon.de på en tysk prissammenligningsside som idealo.de), så brug den. Giv ét tilbud med store 'Amazon.de' og linket til amazon.de-produktsiden. Kun tilbehør, brugte varer eller et andet produkt skal udelades.",
-      "Angiv price i DKK inkl. moms: omregn fra EUR med dagens kurs, og angiv originalAmount (beløbet i EUR) og originalCurrency (EUR).",
+      "Prisen skal være den, Amazon selv sælger varen til på amazon.de. Brug aldrig en pris fra en anden butik eller en ekstern sælger, heller ikke selvom den er billigere på prissammenligningssiden.",
+      "Angiv altid originalAmount (det viste beløb i EUR, uændret) og originalCurrency (EUR), og angiv price som beløbet omregnet til DKK. germanVat er 7 for bøger, blade og fødevarer og ellers 19.",
       ...SHIPPING_RULES,
       JSON_FORMAT,
       'Svar kun {"offers":[]}, hvis du slet ikke kan finde en pris for produktet hos amazon.de.',
@@ -178,10 +193,12 @@ export function parseCheapest(response: unknown): CheapestResult {
     for (const candidate of parsed.data.offers) {
       const offer = offerSchema.safeParse(candidate);
       if (!offer.success) continue;
-      const { originalAmount, originalCurrency, shippingCost, seenOn, ...rest } = offer.data;
+      const { originalAmount, originalCurrency, germanVat, shippingCost, seenOn, ...rest } = offer.data;
       const foreign = originalAmount && originalCurrency && originalCurrency.toUpperCase() !== "DKK";
+      const euros = foreign && originalCurrency.toUpperCase() === "EUR" && isAmazonDe(rest) ? originalAmount : null;
       offers.push({
         ...rest,
+        price: euros === null ? rest.price : amazonPriceInDenmark(euros, germanVat),
         original: foreign ? { amount: originalAmount, currency: originalCurrency.toUpperCase() } : null,
         // A delivery cost only means something when the answer says it comes on top.
         shippingCost: rest.shipping === "extra" ? (shippingCost ?? null) : null,
@@ -237,11 +254,13 @@ async function searchOnce(
  * suggestions, and must not be cached or stored by this app.
  */
 export async function findCheapest(
-  input: { title: string; productUrl: string | null },
+  product: { title: string; productUrl: string | null },
   fetchImpl: typeof fetch = fetch,
 ): Promise<CheapestResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new CheapestNotConfiguredError("GEMINI_API_KEY is not set");
+  // Wishes saved earlier can still carry the shop's name in their title.
+  const input = { ...product, title: withoutShopName(product.title, product.productUrl) };
 
   const [shops, amazon] = await Promise.allSettled([
     searchOnce(input, "shops", apiKey, fetchImpl),

@@ -1,3 +1,5 @@
+import { withoutShopName } from "@/lib/product-title";
+
 export interface LinkInfo {
   title: string | null;
   imageUrl: string | null;
@@ -212,7 +214,7 @@ export function extractLinkInfo(html: string, pageUrl: string): LinkInfo {
   const imageUrl = resolveUrl(metaContent(html, ["og:image", "og:image:url", "twitter:image"]) ?? image, pageUrl);
 
   return {
-    title: title ? decodeEntities(title) : null,
+    title: title ? withoutShopName(decodeEntities(title), pageUrl, metaContent(html, ["og:site_name"])) : null,
     imageUrl: imageUrl && imageUrl.length <= 2000 ? imageUrl : null,
     price: best ? best.price : null,
     currency: best ? "DKK" : (other?.currency ?? null),

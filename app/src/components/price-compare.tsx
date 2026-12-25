@@ -295,7 +295,7 @@ export function PriceCompare({
                     )}
                     {offer.original && (
                       <span className="text-xs font-normal text-stone-500">
-                        {t("lists.compare.original", { amount: formatMoney(offer.original.amount, offer.original.currency, locale, 2) })}
+                        {t(isAmazonDe(offer) && offer.original.currency === "EUR" ? "lists.compare.originalAmazon" : "lists.compare.original", { amount: formatMoney(offer.original.amount, offer.original.currency, locale, 2) })}
                       </span>
                     )}
                   </div>
@@ -309,7 +309,7 @@ export function PriceCompare({
                         ? t("lists.compare.shipExtraCost", { cost: formatPrice(offer.shippingCost, locale) })
                         : t(`lists.compare.ship.${offer.shipping}`)}
                     </span>
-                    {offer.seenOn && <span className="text-stone-500">{t("lists.compare.seenOn", { site: offer.seenOn })}</span>}
+                    {offer.seenOn && <span className="text-stone-500">{t(isAmazonDe(offer) ? "lists.compare.seenOnAmazon" : "lists.compare.seenOn", { site: offer.seenOn })}</span>}
                   </div>
                   <div className="truncate text-stone-500">
                     {offer.url ? (
