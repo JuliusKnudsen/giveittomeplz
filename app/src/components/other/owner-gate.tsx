@@ -35,13 +35,15 @@ export function OwnerGate({ view, songId }: { view: "home" | "songs" | "song"; s
   if (loading || (uid && songs === undefined)) return <p className="py-12 text-center text-stone-500">{t("common.loading")}</p>;
   const song = songs?.find((entry) => entry.id === songId);
   if (!songs || (view === "song" && !song)) return <p className="card text-center text-stone-700">{t("other.notFound")}</p>;
+  // Based on the latest answer, because an import saves many texts in a row.
+  const keep = (id: string, lyrics: string | null) =>
+    setAnswer((latest) =>
+      latest?.songs
+        ? { ...latest, songs: latest.songs.map((entry) => (entry.id === id ? { ...entry, lyrics: lyrics ?? undefined, own: lyrics !== null } : entry)) }
+        : latest,
+    );
   if (view === "song" && song) {
-    const onSaved = (lyrics: string | null) =>
-      setAnswer({
-        uid: uid!,
-        songs: songs.map((entry) => (entry.id === song.id ? { ...entry, lyrics: lyrics ?? undefined, own: lyrics !== null } : entry)),
-      });
-    return <SongView song={song} onSaved={onSaved} />;
+    return <SongView song={song} onSaved={(lyrics) => keep(song.id, lyrics)} />;
   }
-  return view === "songs" ? <SongList songs={songs} /> : <OtherHome />;
+  return view === "songs" ? <SongList songs={songs} onSaved={keep} /> : <OtherHome />;
 }

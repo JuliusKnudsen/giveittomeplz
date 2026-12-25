@@ -86,10 +86,61 @@ som han os lod åbenbare
   {
     id: "den-blaa-anemone",
     title: "Den blå anemone",
-    words: "Kaj Munk",
+    words: "Kaj Munk, 1943 (kilde: Kaj Munk Forskningscentret, Aalborg Universitet)",
     music: "Egil Harder",
     themes: ["nature"],
     link: "https://da.wikipedia.org/wiki/Den_bl%C3%A5_anemone",
+    // Harder set the finished poem to music after Munk's death, so the words follow Munk's own term.
+    free: 1944,
+    lyrics: `Hvad var det dog, der skete?
+Mit hjerte hårdt og koldt som kvarts
+må smelte ved at se det
+den første dag i marts.
+Hvad gennembrød den sorte jord
+og gav den med sit dybblå flor
+et stænk af himlens tone?
+Den lille anemone,
+jeg planted der i fjor.
+
+På Lolland jeg den hented,
+en hilsen fra min fødeø.
+Så gik jeg her og vented
+og tænkte: den må dø.
+Den savner jo sit skovkvarter,
+sin lune luft, sit fede ler;
+i denne fjendske zone
+forgår min anemone,
+jeg ser den aldrig mer.
+
+Nu står den der og nikker
+med smil i Jyllands skarpe grus,
+ukuelig og sikker
+trods havets storm og gus,
+som om alverdens modstand her
+har givet den et større værd,
+en lille amazone
+og dog min anemone,
+jomfruelig og skær.
+
+Hvad var det dog, der skete?
+Mit hjerte koldt og hårdt som kvarts
+det smelter ved at se det
+den første dag i marts.
+Jeg mindes, under vinters had
+jeg intet mere håb besad.
+Gør med sin vårblå krone
+den lille anemone
+igen mit hjerte glad?
+
+Ja, denne rene farve
+den er mig som en vårens dåb,
+der nådig la’r mig arve
+en evighed af håb.
+Så bøjer jeg mig ned mod jord
+og kysser ømt dit silkeflor,
+en flig af nådens trone.
+Du lille anemone,
+hvor er vor skaber stor!`,
   },
   {
     id: "den-lille-ole-med-paraplyen",

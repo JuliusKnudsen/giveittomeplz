@@ -17,7 +17,7 @@ export interface Song {
   free?: number | "traditional";
   /** True when `lyrics` is the signed-in user's own private copy, which nobody else can see. */
   own?: boolean;
-  /** A page about the song without advertising. */
+  /** Where the facts come from: a page without advertising. Kept as a reference, not shown on the page. */
   link: string;
 }
 
@@ -30,7 +30,7 @@ export function isPublicDomain(free: Song["free"], year: number): boolean {
 }
 
 /** Lower-case letters and digits only, so "sø og land" is found however it is typed. */
-const plain = (value: string) => value.toLocaleLowerCase("da").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const plain = (value: string) => value.toLocaleLowerCase("da").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export interface SongFilter {
   query: string;

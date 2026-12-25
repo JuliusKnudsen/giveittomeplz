@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useT } from "@/lib/i18n/client";
+import { ImportTexts } from "./import-texts";
 import { filterSongs, SONG_THEMES, type Song, type SongTheme } from "@/lib/songs";
 
 const chip = (active: boolean) =>
@@ -10,7 +11,7 @@ const chip = (active: boolean) =>
     active ? "border-rose-600 bg-rose-600 text-white" : "border-stone-300 bg-white text-stone-700 hover:border-rose-300"
   }`;
 
-export function SongList({ songs }: { songs: Song[] }) {
+export function SongList({ songs, onSaved }: { songs: Song[]; onSaved?: (id: string, lyrics: string | null) => void }) {
   const { t } = useT();
   const [query, setQuery] = useState("");
   const [theme, setTheme] = useState<SongTheme | null>(null);
@@ -61,20 +62,19 @@ export function SongList({ songs }: { songs: Song[] }) {
       <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white empty:hidden">
         {shown.map((song) => (
           <li key={song.id}>
-            <Link href={`/andet/sange/${song.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-rose-50">
+            <Link href={`/andet/sange/${song.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-4 hover:bg-rose-50">
               <span className="min-w-0">
-                <span lang="da" className="block font-medium text-stone-900">
+                <span lang="da" className="block text-lg font-medium text-stone-900">
                   {song.title}
                 </span>
                 <span className="block text-xs text-stone-500">{song.themes.map((name) => t(`other.theme.${name}`)).join(" · ")}</span>
               </span>
-              <span className={`text-xs ${song.lyrics ? "font-medium text-green-800" : "text-stone-500"}`}>
-                {t(song.lyrics ? "other.songs.hasLyrics" : "other.songs.linkOnly")}
-              </span>
+              {!song.lyrics && <span className="text-xs text-stone-500">{t("other.songs.noText")}</span>}
             </Link>
           </li>
         ))}
       </ul>
+      {onSaved && <ImportTexts songs={songs} onSaved={onSaved} />}
     </div>
   );
 }

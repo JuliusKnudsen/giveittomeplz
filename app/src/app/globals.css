@@ -45,3 +45,35 @@ body {
 @utility label {
   @apply mb-1 block text-sm font-medium text-stone-700;
 }
+
+/*
+ * Dim, warm colours for reading in the dark (the songs in "Andet"). The colour names keep their role but swap ends:
+ * "white" is the darkest surface and stone-900 the brightest text, so header, footer and buttons follow along.
+ */
+:root:has(.dim-page) {
+  color-scheme: dark;
+  --background: #14100d;
+  --foreground: #d8c8b0;
+  --color-white: #1c1713;
+  --color-stone-50: #211b16;
+  --color-stone-100: #261f19;
+  --color-stone-200: #332a22;
+  --color-stone-300: #4a3d31;
+  --color-stone-400: #8a7a67;
+  --color-stone-500: #a08f7a;
+  --color-stone-600: #b3a28b;
+  --color-stone-700: #c0af98;
+  --color-stone-800: #ccbba3;
+  --color-stone-900: #d8c8b0;
+  --color-rose-50: #2a201a;
+  --color-rose-200: #5a4335;
+  --color-rose-300: #7a5a47;
+  --color-rose-500: #b98a6c;
+  --color-rose-600: #b98a6c;
+  --color-rose-700: #c99a7b;
+  --color-green-800: #93a583;
+  --color-red-700: #d99a8a;
+}
+:root:has(.dim-page) body {
+  background: var(--background);
+}
