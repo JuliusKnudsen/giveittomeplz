@@ -41,7 +41,7 @@ type ListDoc = Omit<WishList, "id">;
  *   lists/{listId}/wishes/{wishId}
  *   profiles/{uid}            (only people who opted in to being found)
  *   users/{uid}/savedLists/{listId}   ({ listId, savedAt }, lists this user bookmarked)
- *   users/{uid}/songTexts/{songId}    ({ lyrics, updatedAt }, private song texts in "Andet")
+ *   users/{uid}/songTexts/{songId}    ({ lyrics, updatedAt }, song texts in "Andet"; uid "_special" = shared by special users)
  *   config/funding            ({ tips: { "YYYY-MM": amount } })
  */
 export class FirestoreRepository implements Repository {

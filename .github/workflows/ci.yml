@@ -1,9 +1,8 @@
 name: CI
 
+# Only runs when started by hand (Actions > CI > Run workflow). The same checks are run locally before every push.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

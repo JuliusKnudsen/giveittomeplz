@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { getRepository } from "@/lib/repository";
 import { MAX_SONG_TEXT } from "@/lib/songs";
 import { isSpecialUser } from "@/lib/server/admin";
 import { authenticate } from "@/lib/server/auth";
 import { json, notFound, parseBody } from "@/lib/server/http";
+import { saveSharedText } from "@/lib/server/other/song-texts";
 import { SONGS } from "@/lib/server/other/songs";
 import { limited } from "@/lib/server/rate-limit";
 
@@ -15,7 +15,7 @@ const bodySchema = z.object({
     .transform((text) => text.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim()),
 });
 
-/** Saves a special user's own copy of a song's text. Only that user can ever read it, also when the section is open to all. */
+/** Saves a song's text for all special users. Nobody else can read it, also when the section is open to all. */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await authenticate(request);
   if (!user || !isSpecialUser(user.uid)) return notFound(request);
@@ -28,6 +28,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
   const body = await parseBody(request, bodySchema);
   if ("response" in body) return body.response;
-  await getRepository().setSongText(user.uid, id, body.data.lyrics || null);
+  await saveSharedText(id, body.data.lyrics || null);
   return json({ lyrics: body.data.lyrics || null });
 }

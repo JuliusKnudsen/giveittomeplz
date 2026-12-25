@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n/client";
 import { parseSongFile } from "@/lib/song-file";
 import type { Song } from "@/lib/songs";
 
-/** Loads many private texts from one file on the user's own device. The file itself is never uploaded. */
+/** Loads many texts, shared by all special users, from one file on the user's own device. The file itself is never uploaded. */
 export function ImportTexts({ songs, onSaved }: { songs: Song[]; onSaved: (id: string, lyrics: string | null) => void }) {
   const { t } = useT();
   const { getToken } = useAuth();

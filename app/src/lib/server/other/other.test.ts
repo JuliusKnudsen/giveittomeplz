@@ -4,6 +4,8 @@ import * as songsRoute from "@/app/api/other/songs/route";
 import * as songRoute from "@/app/api/other/songs/[id]/route";
 import { filterSongs, isPublicDomain, SONG_THEMES, type Song } from "@/lib/songs";
 import { isAdmin } from "../admin";
+import { getRepository } from "@/lib/repository";
+import { saveSharedText } from "./song-texts";
 import { SONGS } from "./songs";
 
 const as = (name?: string) => new Request("http://localhost/api/other", { headers: name ? { authorization: `Bearer dev:${name}` } : {} });
@@ -80,7 +82,7 @@ describe("who may see the section", () => {
     expect(isAdmin("dev-friend")).toBe(false);
   });
 
-  it("keeps a special user's own text private to them", async () => {
+  it("shares added texts between special users and nobody else", async () => {
     process.env.SPECIAL_UIDS = "dev-friend";
     const put = (name: string | undefined, id: string, lyrics: unknown) =>
       songRoute.PUT(
@@ -94,8 +96,10 @@ describe("who may see the section", () => {
 
     expect((await put("friend", "se-min-kjole", " La la  \r\nla\n\n\n\nTra ")).status).toBe(200);
     expect(await read("friend")).toMatchObject({ lyrics: "La la\nla\n\nTra", own: true });
-    // Not even the owner sees it, and nobody does when the section is opened to all.
-    expect(await read("owner")).not.toHaveProperty("lyrics");
+    // Another special user (here an admin) sees and can change it; opening the section to all does not reveal it.
+    expect(await read("owner")).toMatchObject({ lyrics: "La la\nla\n\nTra", own: true });
+    expect((await put("owner", "se-min-kjole", "Ny")).status).toBe(200);
+    expect(await read("friend")).toMatchObject({ lyrics: "Ny" });
     process.env.OTHER_VISIBILITY = "everyone";
     expect(await read()).not.toHaveProperty("lyrics");
     expect(await read("someone")).not.toHaveProperty("lyrics");
@@ -107,6 +111,19 @@ describe("who may see the section", () => {
     expect((await put("friend", "se-min-kjole", "æ\n".repeat(4000))).status).toBe(200);
     expect((await put("friend", "se-min-kjole", " ")).status).toBe(200);
     expect(await read("friend")).not.toHaveProperty("lyrics");
+  });
+
+  it("moves texts saved before sharing into the shared set, without replacing newer ones", async () => {
+    process.env.SPECIAL_UIDS = "dev-early";
+    const repo = getRepository();
+    await saveSharedText("solen-er-saa-roed-mor", "Delt");
+    await repo.setSongText("dev-early", "solen-er-saa-roed-mor", "Gammel");
+    await repo.setSongText("dev-early", "jeg-ved-en-laerkerede", "Tidlig");
+    await songsRoute.GET(as("early"));
+    const { songs } = (await (await songsRoute.GET(as("owner"))).json()) as { songs: Song[] };
+    const text = (id: string) => songs.find((song) => song.id === id)?.lyrics;
+    expect([text("solen-er-saa-roed-mor"), text("jeg-ved-en-laerkerede")]).toEqual(["Delt", "Tidlig"]);
+    expect(await repo.getSongTexts("dev-early")).toEqual({});
   });
 
   it("is everyone when OTHER_VISIBILITY=everyone", async () => {

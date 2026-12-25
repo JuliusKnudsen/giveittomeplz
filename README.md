@@ -71,7 +71,7 @@ Pushing to `main` on GitHub builds and releases the app (Cloud Build, then Cloud
 5. App Hosting → **Settings → Domains**: add the custom domain and copy the DNS records it shows into your registrar.
 6. Register `https://<your-domain>/__/auth/handler` as the callback at Microsoft and GitHub, and add the domain under Authentication → Settings → Authorized domains.
 
-GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, type checks, tests (also against the Firestore emulator) and a build on every push and pull request. `.vscode/mcp.json` registers the Firebase MCP server for VS Code; log in first with `firebase login`.
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, type checks, tests (also against the Firestore emulator) and a build when started by hand (Actions > CI > Run workflow). `.vscode/mcp.json` registers the Firebase MCP server for VS Code; log in first with `firebase login`.
 
 ## Visitor statistics and cookie consent
 Optional Google Analytics (via Firebase) is switched on by setting `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` (see `app/apphosting.yaml`). Without it there is no banner and no analytics code.

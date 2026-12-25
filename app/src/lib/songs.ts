@@ -15,13 +15,13 @@ export interface Song {
    * "traditional" for a documented old folk rhyme without a known author. Required together with `lyrics`.
    */
   free?: number | "traditional";
-  /** True when `lyrics` is the signed-in user's own private copy, which nobody else can see. */
+  /** True when `lyrics` was added by a special user. Only special users can see it. */
   own?: boolean;
   /** Where the facts come from: a page without advertising. Kept as a reference, not shown on the page. */
   link: string;
 }
 
-/** The longest text a user can save for themselves. Even with Danish letters it fits the API's size limit. */
+/** The longest text a special user can save. Even with Danish letters it fits the API's size limit. */
 export const MAX_SONG_TEXT = 8000;
 
 /** Copyright in Denmark lasts until the end of the 70th year after the last author's death (ophavsretsloven § 63). */

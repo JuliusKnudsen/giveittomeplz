@@ -61,7 +61,7 @@ export interface Repository {
    */
   listSavedLists(uid: string): Promise<SavedListSummary[]>;
 
-  /** The user's own private song texts ("Andet"), by song id. */
+  /** Song texts added on the page ("Andet"), by song id. `uid` is a user or the name of the shared set. */
   getSongTexts(uid: string): Promise<Record<string, string>>;
   /** Null removes the text. */
   setSongText(uid: string, songId: string, lyrics: string | null): Promise<void>;

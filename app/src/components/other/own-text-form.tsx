@@ -6,7 +6,7 @@ import { api } from "@/lib/api-client";
 import { useT } from "@/lib/i18n/client";
 import { MAX_SONG_TEXT, type Song } from "@/lib/songs";
 
-/** Lets a special user keep their own copy of a text that the page cannot show. It is saved to their account only. */
+/** Lets a special user add a text that the page cannot show to everyone. All special users share it. */
 export function OwnTextForm({ song, onSaved }: { song: Song; onSaved: (lyrics: string | null) => void }) {
   const { t } = useT();
   const { getToken } = useAuth();
