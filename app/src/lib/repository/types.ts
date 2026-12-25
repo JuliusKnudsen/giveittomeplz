@@ -12,6 +12,8 @@ import type {
   WishList,
   WishUpdate,
 } from "../domain";
+import type { ShoppingEntry, ShoppingList } from "../shopping";
+import type { Todo } from "../todos";
 
 /**
  * The only way the rest of the app talks to storage. Swap the implementation
@@ -65,6 +67,23 @@ export interface Repository {
   getSongTexts(uid: string): Promise<Record<string, string>>;
   /** Null removes the text. */
   setSongText(uid: string, songId: string, lyrics: string | null): Promise<void>;
+
+  /** A user's private todos, in the order they were added. */
+  listTodos(uid: string): Promise<Todo[]>;
+  addTodos(uid: string, texts: string[]): Promise<Todo[]>;
+  setTodoDone(uid: string, id: string, done: boolean): Promise<Todo | null>;
+  deleteTodo(uid: string, id: string): Promise<void>;
+
+  /** Shared lists. The id is a secret that gives access, so it is longer than other ids. */
+  createShoppingList(ownerId: string, title: string, entries: ShoppingEntry[]): Promise<ShoppingList>;
+  getShoppingList(id: string): Promise<ShoppingList | null>;
+  /** Lists the user made or joined, latest change first. */
+  listShoppingLists(uid: string): Promise<ShoppingList[]>;
+  /** Atomic, so two people never overwrite each other. `change` returns the new entries, or null to refuse. */
+  changeShoppingList(id: string, change: (entries: ShoppingEntry[]) => ShoppingEntry[] | null): Promise<ShoppingList | "refused" | null>;
+  renameShoppingList(id: string, title: string): Promise<ShoppingList | null>;
+  joinShoppingList(id: string, uid: string): Promise<void>;
+  deleteShoppingList(id: string): Promise<void>;
 
   /** Tips received per month, entered by the site owner. */
   getTips(): Promise<TipsByMonth>;

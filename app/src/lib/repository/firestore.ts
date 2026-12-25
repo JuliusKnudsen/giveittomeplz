@@ -1,5 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
-import { newId, secretMatches } from "../ids";
+import { FieldValue } from "firebase-admin/firestore";
+import { newId, secretMatches, newSecret } from "../ids";
 import { MAX_SAVED_LISTS, normalizeName } from "../domain";
 import type {
   CancelResult,
@@ -27,9 +28,17 @@ import {
   toProfile,
   toSavedSummary,
   withWishDefaults,
+  changedShoppingDoc,
+  newShoppingDoc,
+  newTodoDocs,
+  type ShoppingDoc,
+  toTodo,
   type ProfileDoc,
+  type TodoDoc,
   type WishFields,
 } from "./shared";
+import type { ShoppingEntry, ShoppingList } from "../shopping";
+import type { Todo } from "../todos";
 import type { Repository } from "./types";
 
 const now = () => new Date().toISOString();
@@ -42,6 +51,8 @@ type ListDoc = Omit<WishList, "id">;
  *   profiles/{uid}            (only people who opted in to being found)
  *   users/{uid}/savedLists/{listId}   ({ listId, savedAt }, lists this user bookmarked)
  *   users/{uid}/songTexts/{songId}    ({ lyrics, updatedAt }, song texts in "Andet"; uid "_special" = shared by special users)
+ *   users/{uid}/todos/{todoId}        ({ text, createdAt, doneAt, position }, private to that user)
+ *   shoppingLists/{secretId}          (a shared list with all its entries in one document, so checking for news is one read)
  *   config/funding            ({ tips: { "YYYY-MM": amount } })
  */
 export class FirestoreRepository implements Repository {
@@ -69,6 +80,14 @@ export class FirestoreRepository implements Repository {
 
   private songTexts(uid: string) {
     return this.db.collection("users").doc(uid).collection("songTexts");
+  }
+
+  private shopping(id: string) {
+    return this.db.collection("shoppingLists").doc(id);
+  }
+
+  private todos(uid: string) {
+    return this.db.collection("users").doc(uid).collection("todos");
   }
 
   private toList(id: string, data: FirebaseFirestore.DocumentData): WishList {
@@ -335,6 +354,90 @@ export class FirestoreRepository implements Repository {
     const ref = this.songTexts(uid).doc(songId);
     if (lyrics === null) await ref.delete();
     else await ref.set({ lyrics, updatedAt: now() });
+  }
+
+  async listTodos(uid: string): Promise<Todo[]> {
+    const snapshot = await this.todos(uid).orderBy("position").get();
+    return snapshot.docs.map((doc) => toTodo(doc.id, doc.data() as TodoDoc));
+  }
+
+  async addTodos(uid: string, texts: string[]): Promise<Todo[]> {
+    const batch = this.db.batch();
+    const added = newTodoDocs(texts, now()).map((doc) => {
+      const id = newId();
+      batch.create(this.todos(uid).doc(id), doc);
+      return toTodo(id, doc);
+    });
+    await batch.commit();
+    return added;
+  }
+
+  async setTodoDone(uid: string, id: string, done: boolean): Promise<Todo | null> {
+    const ref = this.todos(uid).doc(id);
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) return null;
+      const doneAt = done ? now() : null;
+      tx.update(ref, { doneAt });
+      return toTodo(id, { ...(snapshot.data() as TodoDoc), doneAt });
+    });
+  }
+
+  async deleteTodo(uid: string, id: string): Promise<void> {
+    await this.todos(uid).doc(id).delete();
+  }
+
+  async createShoppingList(ownerId: string, title: string, entries: ShoppingEntry[]): Promise<ShoppingList> {
+    const id = newSecret();
+    const doc = newShoppingDoc(ownerId, title, entries, now());
+    await this.shopping(id).create(doc);
+    return { id, ...doc };
+  }
+
+  async getShoppingList(id: string): Promise<ShoppingList | null> {
+    const snapshot = await this.shopping(id).get();
+    return snapshot.exists ? { id, ...(snapshot.data() as ShoppingDoc) } : null;
+  }
+
+  async listShoppingLists(uid: string): Promise<ShoppingList[]> {
+    // Sorted here rather than in the query, which would need a composite index.
+    const snapshot = await this.db.collection("shoppingLists").where("members", "array-contains", uid).get();
+    return snapshot.docs
+      .map((doc) => ({ id: doc.id, ...(doc.data() as ShoppingDoc) }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  async changeShoppingList(id: string, change: (entries: ShoppingEntry[]) => ShoppingEntry[] | null): Promise<ShoppingList | "refused" | null> {
+    const ref = this.shopping(id);
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) return null;
+      const doc = snapshot.data() as ShoppingDoc;
+      const next = changedShoppingDoc(doc, change, now());
+      if (!next) return "refused";
+      if (next !== doc) tx.update(ref, { entries: next.entries, version: next.version, updatedAt: next.updatedAt });
+      return { id, ...next };
+    });
+  }
+
+  async renameShoppingList(id: string, title: string): Promise<ShoppingList | null> {
+    const ref = this.shopping(id);
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) return null;
+      const doc = snapshot.data() as ShoppingDoc;
+      const patch = { title, version: doc.version + 1, updatedAt: now() };
+      tx.update(ref, patch);
+      return { id, ...doc, ...patch };
+    });
+  }
+
+  async joinShoppingList(id: string, uid: string): Promise<void> {
+    await this.shopping(id).update({ members: FieldValue.arrayUnion(uid) });
+  }
+
+  async deleteShoppingList(id: string): Promise<void> {
+    await this.shopping(id).delete();
   }
 
   async getTips(): Promise<TipsByMonth> {

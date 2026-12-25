@@ -223,6 +223,38 @@ function repositoryContract(name: string, create: () => Promise<Repository> | Re
       expect(await repo.getSongTexts(mine)).toEqual({ "song-b": "Other" });
     });
 
+    it("shares shopping lists without losing changes made at the same time", async () => {
+      const [owner, friend] = [`shop-${Math.random()}`, `shop-${Math.random()}`];
+      const { id, version } = await repo.createShoppingList(owner, "Uge 1", []);
+      const entry = (n: number) => ({ id: `entry-${n}`, kind: "item" as const, text: `${n}`, categoryId: null, doneAt: null });
+      await Promise.all([1, 2, 3, 4].map((n) => repo.changeShoppingList(id, (entries) => [...entries, entry(n)])));
+      const list = await repo.getShoppingList(id);
+      expect(list?.entries.map((e) => e.text).sort()).toEqual(["1", "2", "3", "4"]);
+      expect(list?.version).toBe(version + 4);
+      expect(await repo.changeShoppingList(id, (entries) => entries)).toMatchObject({ version: version + 4 });
+      expect(await repo.changeShoppingList(id, () => null)).toBe("refused");
+      expect(await repo.listShoppingLists(friend)).toEqual([]);
+      await repo.joinShoppingList(id, friend);
+      expect((await repo.renameShoppingList(id, "Uge 2"))?.version).toBe(version + 5);
+      expect(await repo.listShoppingLists(friend)).toMatchObject([{ id, title: "Uge 2", ownerId: owner }]);
+      await repo.deleteShoppingList(id);
+      expect(await repo.getShoppingList(id)).toBeNull();
+      expect(await repo.changeShoppingList(id, (entries) => entries)).toBeNull();
+    });
+
+    it("keeps private todos in order, per user, and can undo a finished one", async () => {
+      const [mine, theirs] = [`doer-${Math.random()}`, `doer-${Math.random()}`];
+      const texts = ["a", "b", "c", "d"];
+      const added = await repo.addTodos(mine, texts);
+      expect((await repo.listTodos(mine)).map((todo) => todo.text)).toEqual(texts);
+      expect(await repo.listTodos(theirs)).toEqual([]);
+      expect((await repo.setTodoDone(mine, added[1].id, true))?.doneAt).toEqual(expect.any(String));
+      expect(await repo.setTodoDone(theirs, added[1].id, true)).toBeNull();
+      await repo.setTodoDone(mine, added[1].id, false);
+      await repo.deleteTodo(mine, added[0].id);
+      expect(await repo.listTodos(mine)).toEqual(added.slice(1));
+    });
+
     it("skips saved lists that were deleted or made private, newest first", async () => {
       const owner = `owner-${Math.random()}`;
       const fan = `fan-${Math.random()}`;

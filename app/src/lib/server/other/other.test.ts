@@ -128,7 +128,7 @@ describe("who may see the section", () => {
 
   it("is everyone when OTHER_VISIBILITY=everyone", async () => {
     process.env.OTHER_VISIBILITY = "everyone";
-    expect(await (await otherRoute.GET(as())).json()).toEqual({ ownerOnly: false });
+    expect(await (await otherRoute.GET(as())).json()).toEqual({ ownerOnly: false, special: false });
     const response = await songsRoute.GET(as());
     expect(response.status).toBe(200);
     expect((await response.json()).songs).toHaveLength(SONGS.length);

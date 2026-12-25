@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { analyticsCookieNames, cookieDomains } from "@/lib/consent";
 import { useConsent } from "@/lib/consent-store";
@@ -9,6 +10,12 @@ type AnalyticsModule = typeof import("firebase/analytics");
 type AnalyticsInstance = ReturnType<AnalyticsModule["getAnalytics"]>;
 
 let instance: AnalyticsInstance | null = null;
+
+/**
+ * The address of a shared shopping list is the key to it, and Google Analytics records addresses. So nothing is measured in a
+ * page load that has shown one. Links to and from these lists load the page afresh, which resets this.
+ */
+let secretAddressSeen = false;
 
 function deleteAnalyticsCookies() {
   for (const name of analyticsCookieNames(document.cookie)) {
@@ -25,10 +32,12 @@ function deleteAnalyticsCookies() {
  */
 export function Analytics() {
   const { ready, consent } = useConsent();
+  const secretAddress = usePathname().startsWith("/indkob/");
   const allowed = ready && consent?.analytics === true;
 
   useEffect(() => {
     if (!analyticsConfigured || !ready) return;
+    if (secretAddress) secretAddressSeen = true;
     let cancelled = false;
 
     (async () => {
@@ -41,6 +50,7 @@ export function Analytics() {
         return;
       }
 
+      if (secretAddressSeen) return;
       const analytics = await import("firebase/analytics");
       if (cancelled || !(await analytics.isSupported())) return;
       if (!instance) {
@@ -55,7 +65,7 @@ export function Analytics() {
     return () => {
       cancelled = true;
     };
-  }, [ready, allowed]);
+  }, [ready, allowed, secretAddress]);
 
   return null;
 }

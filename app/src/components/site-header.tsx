@@ -9,7 +9,7 @@ import { useOtherAccess } from "./other/use-other-access";
 export function SiteHeader() {
   const { user, signOut } = useAuth();
   const { t } = useT();
-  const showOther = useOtherAccess();
+  const access = useOtherAccess();
 
   return (
     <header className="border-b border-stone-200/70 bg-white/60 backdrop-blur">
@@ -26,10 +26,20 @@ export function SiteHeader() {
               <Link href="/dashboard" className="btn-ghost px-3">
                 {t("common.header.myLists")}
               </Link>
-              {showOther && (
+              {access.songs && (
                 <Link href="/andet/sange" className="btn-ghost px-3">
                   {t("other.menu")}
                 </Link>
+              )}
+              {access.special && (
+                <>
+                  <Link href="/indkob" className="btn-ghost px-3">
+                    {t("shopping.title")}
+                  </Link>
+                  <Link href="/todo" className="btn-ghost px-3 whitespace-nowrap">
+                    {t("todo.title")}
+                  </Link>
+                </>
               )}
               <Link href="/account" className="btn-ghost px-3">
                 {t("common.header.account")}

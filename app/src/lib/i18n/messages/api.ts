@@ -26,6 +26,9 @@ export const api = defineArea({
     tooManyWishes: "Der er for mange ønsker på denne liste.",
     ownList: "Du kan ikke gemme din egen liste.",
     savedLimitReached: "Du har gemt det maksimale antal lister.",
+    todoLimitReached: "Der er højst plads til {max} ting på listen. Slet nogle af de færdige først.",
+    shoppingListLimit: "Du kan højst have {max} indkøbslister.",
+    shoppingFull: "Listen kan højst rumme {max} linjer. Tøm arkivet først.",
   },
   en: {
     unauthorized: "You need to be signed in.",
@@ -51,6 +54,9 @@ export const api = defineArea({
     tooManyWishes: "There are too many wishes on this list.",
     ownList: "You cannot save your own list.",
     savedLimitReached: "You have saved the maximum number of lists.",
+    todoLimitReached: "The list holds at most {max} things. Delete some of the finished ones first.",
+    shoppingListLimit: "You can have at most {max} shopping lists.",
+    shoppingFull: "The list holds at most {max} lines. Empty the archive first.",
   },
 });
 

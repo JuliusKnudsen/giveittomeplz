@@ -11,6 +11,32 @@ import {
   type WishList,
   type WishUpdate,
 } from "../domain";
+import type { ShoppingEntry, ShoppingList } from "../shopping";
+import type { Todo } from "../todos";
+
+/** `position` keeps todos that were added together in the order they were written. */
+export type TodoDoc = Omit<Todo, "id"> & { position: number };
+
+export function newTodoDocs(texts: string[], timestamp: string): TodoDoc[] {
+  const start = Date.now();
+  return texts.map((text, index) => ({ text, createdAt: timestamp, doneAt: null, position: start + index / 1000 }));
+}
+
+export const toTodo = (id: string, { text, createdAt, doneAt }: TodoDoc): Todo => ({ id, text, createdAt, doneAt });
+
+export type ShoppingDoc = Omit<ShoppingList, "id">;
+
+export function newShoppingDoc(ownerId: string, title: string, entries: ShoppingEntry[], timestamp: string): ShoppingDoc {
+  return { ownerId, members: [ownerId], title, entries, version: 1, createdAt: timestamp, updatedAt: timestamp };
+}
+
+/** The changed document, the same object when nothing changed, or null when `change` refused. */
+export function changedShoppingDoc(doc: ShoppingDoc, change: (entries: ShoppingEntry[]) => ShoppingEntry[] | null, timestamp: string): ShoppingDoc | null {
+  const entries = change(doc.entries);
+  if (!entries) return null;
+  if (JSON.stringify(entries) === JSON.stringify(doc.entries)) return doc;
+  return { ...doc, entries, version: doc.version + 1, updatedAt: timestamp };
+}
 
 /** The part of a wish that is stored (id and listId come from the document path). */
 export type WishFields = Omit<Wish, "id" | "listId">;

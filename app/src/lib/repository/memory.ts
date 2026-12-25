@@ -1,4 +1,4 @@
-import { newId, secretMatches } from "../ids";
+import { newId, secretMatches, newSecret } from "../ids";
 import { MAX_SAVED_LISTS, normalizeName } from "../domain";
 import type {
   CancelResult,
@@ -25,8 +25,16 @@ import {
   saveBlockedReason,
   toProfile,
   toSavedSummary,
+  changedShoppingDoc,
+  newShoppingDoc,
+  newTodoDocs,
+  type ShoppingDoc,
+  toTodo,
   type ProfileDoc,
+  type TodoDoc,
 } from "./shared";
+import type { ShoppingEntry, ShoppingList } from "../shopping";
+import type { Todo } from "../todos";
 import type { Repository } from "./types";
 
 const now = () => new Date().toISOString();
@@ -38,6 +46,8 @@ export class MemoryRepository implements Repository {
   private profiles = new Map<string, ProfileDoc>();
   private tips: TipsByMonth = {};
   private songTexts = new Map<string, Map<string, string>>();
+  private shopping = new Map<string, ShoppingDoc>();
+  private todos = new Map<string, Map<string, TodoDoc>>();
   private saved = new Map<string, Map<string, SavedList>>();
 
   async createList(ownerId: string, input: ListInput): Promise<WishList> {
@@ -212,6 +222,76 @@ export class MemoryRepository implements Repository {
     if (lyrics === null) texts.delete(songId);
     else texts.set(songId, lyrics);
     this.songTexts.set(uid, texts);
+  }
+
+  async listTodos(uid: string): Promise<Todo[]> {
+    return [...(this.todos.get(uid) ?? [])].sort(([, a], [, b]) => a.position - b.position).map(([id, doc]) => toTodo(id, doc));
+  }
+
+  async addTodos(uid: string, texts: string[]): Promise<Todo[]> {
+    const todos = this.todos.get(uid) ?? new Map<string, TodoDoc>();
+    this.todos.set(uid, todos);
+    return newTodoDocs(texts, now()).map((doc) => {
+      const id = newId();
+      todos.set(id, doc);
+      return toTodo(id, doc);
+    });
+  }
+
+  async setTodoDone(uid: string, id: string, done: boolean): Promise<Todo | null> {
+    const doc = this.todos.get(uid)?.get(id);
+    if (!doc) return null;
+    doc.doneAt = done ? now() : null;
+    return toTodo(id, doc);
+  }
+
+  async deleteTodo(uid: string, id: string): Promise<void> {
+    this.todos.get(uid)?.delete(id);
+  }
+
+  async createShoppingList(ownerId: string, title: string, entries: ShoppingEntry[]): Promise<ShoppingList> {
+    const id = newSecret();
+    const doc = newShoppingDoc(ownerId, title, entries, now());
+    this.shopping.set(id, doc);
+    return { id, ...doc };
+  }
+
+  async getShoppingList(id: string): Promise<ShoppingList | null> {
+    const doc = this.shopping.get(id);
+    return doc ? { id, ...doc } : null;
+  }
+
+  async listShoppingLists(uid: string): Promise<ShoppingList[]> {
+    return [...this.shopping]
+      .filter(([, doc]) => doc.members.includes(uid))
+      .map(([id, doc]) => ({ id, ...doc }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  async changeShoppingList(id: string, change: (entries: ShoppingEntry[]) => ShoppingEntry[] | null): Promise<ShoppingList | "refused" | null> {
+    const doc = this.shopping.get(id);
+    if (!doc) return null;
+    const next = changedShoppingDoc(doc, change, now());
+    if (!next) return "refused";
+    this.shopping.set(id, next);
+    return { id, ...next };
+  }
+
+  async renameShoppingList(id: string, title: string): Promise<ShoppingList | null> {
+    const doc = this.shopping.get(id);
+    if (!doc) return null;
+    const next = { ...doc, title, version: doc.version + 1, updatedAt: now() };
+    this.shopping.set(id, next);
+    return { id, ...next };
+  }
+
+  async joinShoppingList(id: string, uid: string): Promise<void> {
+    const doc = this.shopping.get(id);
+    if (doc && !doc.members.includes(uid)) this.shopping.set(id, { ...doc, members: [...doc.members, uid] });
+  }
+
+  async deleteShoppingList(id: string): Promise<void> {
+    this.shopping.delete(id);
   }
 
   async getTips(): Promise<TipsByMonth> {

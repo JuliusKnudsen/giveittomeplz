@@ -6,6 +6,13 @@ Ideas the owner wants built next, with the context an assistant needs to pick th
 
 ---
 
+## Ideas for the shared shopping lists (/indkob)
+
+Live for special users. See "Shared shopping lists" in [HANDOVER.md](HANDOVER.md). Not built, only if the owner asks: open it to all
+users (needs a text on `/privacy` first), own templates, drag to reorder, a new link when the old one was shared too widely, amounts and prices.
+
+---
+
 ## Ideas for the "Andet" section (/andet)
 
 The section and the first page, Danish songs for children, are live. See "The Andet section" in [HANDOVER.md](HANDOVER.md).

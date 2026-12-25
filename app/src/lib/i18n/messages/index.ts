@@ -7,12 +7,14 @@ import { other } from "./other";
 import { people } from "./people";
 import { privacy } from "./privacy";
 import { saved } from "./saved";
+import { shopping } from "./shopping";
 import { support } from "./support";
+import { todo } from "./todo";
 import { trust } from "./trust";
 import { visitor } from "./visitor";
 import type { Locale } from "../config";
 
-export const areas = { common, home, auth, lists, visitor, trust, people, support, privacy, api, saved, other };
+export const areas = { common, home, auth, lists, visitor, trust, people, support, privacy, api, saved, other, todo, shopping };
 
 type Areas = typeof areas;
 export type MessageKey = {

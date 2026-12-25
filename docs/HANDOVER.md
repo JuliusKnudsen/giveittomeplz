@@ -251,6 +251,10 @@ privacy page, cookie banner with consent-gated Google Analytics, home-page parti
 - **Reading view:** everything under `/andet/sange` is dim (`.dim-page` in `globals.css` swaps the colour variables), with large letters and A−/A+. The page shows no outside links; `link` in the data is only our source reference. Special users can load many texts at once from a local file ("### Title" above each, `lib/song-file.ts`); the file never belongs in the repository.
 - Never put personal details about the owner's family there. The section stores no visitor data, so `/privacy` needed no change.
 
+**Private todo list (`/todo`).** Only for special users (`SPECIAL_UIDS`, `ADMIN_UIDS`), who get "Todo list" in the top menu; everyone else gets "page does not exist" and a 404 from `/api/todos`. Each user has their own list (`users/{uid}/todos/{id}`), not shared with other special users. One todo per line can be pasted; finished ones move to "Færdige" and can be undone. Never put the owner's actual todos in the repository.
+
+**Shared shopping lists (`/indkob`).** Special users get "Indkøb" in the top menu and make lists, empty or from a template (`lib/shopping-templates.ts`). The address `/indkob/{secret}` is the key: anyone who has it can see, add, edit and check off without signing in; only the owner renames and deletes. A list is one document (`shoppingLists/{secret}`) with a `version`; an open page asks `?since=version` every 2.5 s (one read, 15 s after ten quiet minutes, nothing while hidden). All changes are small repeatable actions (`applyShoppingAction` in `lib/shopping.ts`, used by both server and browser), so the phone shows them at once, keeps them while offline and may send them twice. Google Analytics never runs on these pages, because it would record the secret address. Only special users can create lists; opening it to everyone changes what `/privacy` must say, so ask the owner first.
+
 **Language switch.** Flag buttons in the header set a `locale` cookie (1 year, strictly necessary, mentioned on `/privacy`). Without it the browser language decides, Danish by default.
 
 ---
