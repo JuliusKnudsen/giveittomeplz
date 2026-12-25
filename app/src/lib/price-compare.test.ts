@@ -41,10 +41,10 @@ describe("price comparison helpers", () => {
     expect(isAmazonDe({ store: "Amazon.com", price: 1, url: "https://www.amazon.com/x" })).toBe(false);
   });
 
-  it("searches once per product and link, and only when there is a link", () => {
+  it("offers one search per product and link, and only when there is a name", () => {
     const key = compareKey("  GTA 6  PS5 ", "https://shop.dk/p");
     expect(key).toBe("gta 6 ps5|https://shop.dk/p");
-    expect(compareKey("GTA 6", null)).toBeNull();
+    expect(compareKey("GTA 6", null)).toBe("gta 6|");
     expect(compareKey("ab", "https://shop.dk/p")).toBeNull();
     expect(shouldCompare(key, null)).toBe(true);
     expect(shouldCompare(key, key)).toBe(false);

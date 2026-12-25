@@ -16,6 +16,7 @@ import { isAmazonLink } from "@/lib/amazon";
 import { api, ApiError } from "@/lib/api-client";
 import type { OwnerWish, Visibility, WishList } from "@/lib/domain";
 import { useT } from "@/lib/i18n/client";
+import { useCapabilities } from "@/lib/use-capabilities";
 
 function Editor({ listId }: { listId: string }) {
   const { t, rich } = useT();
@@ -25,6 +26,9 @@ function Editor({ listId }: { listId: string }) {
   const [wishes, setWishes] = useState<OwnerWish[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** The wish whose edit form should start comparing prices right away. */
+  const [comparingId, setComparingId] = useState<string | null>(null);
+  const capabilities = useCapabilities();
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -94,6 +98,11 @@ function Editor({ listId }: { listId: string }) {
     const { wish } = await call<{ wish: OwnerWish }>(`/api/lists/${listId}/wishes/${wishId}`, "PATCH", values);
     setWishes((current) => current.map((w) => (w.id === wishId ? wish : w)));
     setEditingId(null);
+  }
+
+  function openEditor(wishId: string, comparePrices = false) {
+    setComparingId(comparePrices ? wishId : null);
+    setEditingId(wishId);
   }
 
   async function refreshPrice(wish: OwnerWish) {
@@ -194,6 +203,7 @@ function Editor({ listId }: { listId: string }) {
                 <WishForm
                   initial={wish}
                   submitLabel={t("lists.editor.save")}
+                  comparePrices={comparingId === wish.id}
                   onSubmit={(values) => updateWish(wish.id, values)}
                   onCancel={() => setEditingId(null)}
                 />
@@ -220,13 +230,18 @@ function Editor({ listId }: { listId: string }) {
                       </div>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                  <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end sm:self-start sm:max-w-64">
+                    {capabilities?.cheapest && (
+                      <button type="button" className="btn-secondary" title={t("lists.compare.button")} onClick={() => openEditor(wish.id, true)}>
+                        {t("lists.editor.checkCheaper")}
+                      </button>
+                    )}
                     {wish.autoPrice && wish.url && !isAmazonLink(wish.url) && (
                       <button type="button" className="btn-secondary" onClick={() => void refreshPrice(wish)}>
                         {t("lists.editor.updatePrice")}
                       </button>
                     )}
-                    <button type="button" className="btn-secondary" onClick={() => setEditingId(wish.id)}>
+                    <button type="button" className="btn-secondary" onClick={() => openEditor(wish.id)}>
                       {t("lists.editor.edit")}
                     </button>
                     <button type="button" className="btn-danger" onClick={() => void deleteWish(wish)}>

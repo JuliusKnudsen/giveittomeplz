@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   if (!user) return unauthorized(request);
   if (!cheapestConfigured()) return problem(501, "not_configured", t("api.notConfigured"));
 
-  // The form searches by itself once a link is entered, so the hourly allowance is generous; the daily ceiling guards the bill.
+  // Searches start only when the owner presses the button. The hourly allowance is generous; the daily ceiling guards the bill.
   const blocked = limited(request, "lookup-cheapest", 40, 60 * 60_000, user.uid);
   if (blocked) return blocked;
   // Searches cost money, so there is also a daily ceiling for the whole site (per server instance).

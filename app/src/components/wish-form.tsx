@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { amazonTitle, cleanProductUrl, isAmazonShortLink } from "@/lib/amazon";
+import { amazonTitle, cleanProductUrl, isAmazonLink, isAmazonShortLink } from "@/lib/amazon";
 import type { OwnerWish, SiteCheck } from "@/lib/domain";
 import { api, ApiError } from "@/lib/api-client";
 import { formatPrice } from "@/lib/format";
@@ -45,11 +45,14 @@ function initialAutoSource(initial?: OwnerWish): PriceSource | null {
 export function WishForm({
   initial,
   submitLabel,
+  comparePrices = false,
   onSubmit,
   onCancel,
 }: {
   initial?: OwnerWish;
   submitLabel: string;
+  /** Start the price comparison as soon as the form opens (the owner asked for it on the saved wish). */
+  comparePrices?: boolean;
   onSubmit: (values: WishFormValues) => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -69,6 +72,8 @@ export function WishForm({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A new key after each added wish clears the previous product's comparison.
+  const [compareRound, setCompareRound] = useState(0);
 
   // Refs let slow responses see the current mode and link instead of the ones they were started with.
   const modeRef = useRef(mode);
@@ -218,6 +223,7 @@ export function WishForm({
         currentTarget.current = null;
         lookedUp.current = null;
         checked.current = null;
+        setCompareRound((round) => round + 1);
       }
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : t("lists.wish.saveError"));
@@ -288,7 +294,7 @@ export function WishForm({
         <input id="wish-price" type="number" min={0} step="any" className="input" value={price} onChange={(e) => changePrice(e.target.value)} />
         <div className="mt-1 text-xs">
           <PriceSourceNote source={priceSource} />
-          {mode === "manual" && lookupTarget(url) && (
+          {mode === "manual" && lookupTarget(url) && !isAmazonLink(url) && (
             <button
               type="button"
               className="mt-1 text-rose-700 underline hover:text-rose-800 disabled:opacity-60"
@@ -308,6 +314,8 @@ export function WishForm({
       </div>
       <div className="space-y-3 sm:col-span-2">
         <PriceCompare
+          key={compareRound}
+          autoStart={comparePrices}
           title={title}
           url={url}
           currentPrice={price === "" ? null : Number(price)}

@@ -6,23 +6,6 @@ Ideas the owner wants built next, with the context an assistant needs to pick th
 
 ---
 
-## 1. A button to check whether the price is cheaper elsewhere
-
-**Goal.** Today the price comparison starts by itself a moment after a link is entered (and only in the wish form, after a one-time 18+ confirmation).
-The owner also wants an explicit **button** for it, for example "Tjek om den er billigere andre steder", so the comparison can be started on demand.
-
-**Where it is needed**
-- In the wish form (instead of, or next to, the automatic start; keep the existing debounce logic so a search is never run twice for the same product + link).
-- On an already saved wish in the list editor, next to "Opdatér pris", so old wishes can be checked later without re-entering them.
-
-**Context for the implementer**
-- UI: `app/src/components/price-compare.tsx` (currently auto-runs from a `useEffect`), pure helpers in `app/src/lib/price-compare.ts`.
-- Server: `POST /api/lookup/cheapest` → `lib/server/lookup/cheapest.ts` (two parallel Gemini searches with Google Search grounding: Danish shops incl. pricerunner.dk, and amazon.de).
-- Results are **never stored** (Google's grounding terms), so a saved wish needs a fresh search each time the button is pressed. Searches cost money and take about 20–35 s; keep the rate limits (40 per user per hour, `GEMINI_DAILY_LIMIT` per day) and show a clear "searching…" state.
-- Decide whether the automatic start should stay. A sensible default is: automatic for new wishes, button everywhere else.
-
----
-
 ## 3. "Brug prisen" should also replace the wish's link, clearly
 
 **Goal.** When the comparison lists other shops and the owner presses **Brug prisen**, the wish should be able to switch to that shop completely: the price **and** the product link, so the saved wish points to where that price was found.

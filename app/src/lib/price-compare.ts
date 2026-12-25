@@ -31,13 +31,13 @@ export function bestSaving<T extends ComparableOffer>(offers: T[], currentPrice:
   return best;
 }
 
-/** Whether a comparison should start now: same inputs are never searched twice, and a link is required. */
+/** Whether a new search is worth offering: the same inputs are never searched twice in a row. */
 export function shouldCompare(key: string | null, lastKey: string | null): key is string {
   return key !== null && key !== lastKey;
 }
 
-/** One key per product + link, so editing the price field never triggers a new (paid) search. */
+/** One key per product + link, so editing the price field never invites a new (paid) search. A link is optional. */
 export function compareKey(title: string, url: string | null): string | null {
   const name = title.replace(/\s+/g, " ").trim();
-  return name.length >= 3 && url ? `${name.toLowerCase()}|${url}` : null;
+  return name.length >= 3 ? `${name.toLowerCase()}|${url ?? ""}` : null;
 }

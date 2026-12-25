@@ -29,7 +29,6 @@ interface CompareResponse {
 
 const ADULT_KEY = "giveittomeplz:ai-adult";
 const ADULT_EVENT = "giveittomeplz:ai-adult-changed";
-const COMPARE_DEBOUNCE_MS = 1500;
 
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -58,19 +57,23 @@ function confirmAdult() {
 }
 
 /**
- * Background price comparison: once a link is entered, AI (Gemini with Google Search) looks for the same product
- * in other shops, always including amazon.de. Results live only in this component, because Google's terms forbid
+ * Price comparison on demand: when the owner presses the button, AI (Gemini with Google Search) looks for the same
+ * product in other shops, always including amazon.de. It never starts by itself: every search costs money, and the
+ * privacy page says it happens when you press it. Results live only in this component, because Google's terms forbid
  * storing them. The owner decides whether to copy a cheaper price into the form.
  */
 export function PriceCompare({
   title,
   url,
   currentPrice,
+  autoStart = false,
   onUsePrice,
 }: {
   title: string;
   url: string;
   currentPrice: number | null;
+  /** True when the owner already pressed a "check the price" button elsewhere, so the search starts at once. */
+  autoStart?: boolean;
   onUsePrice: (price: number) => void;
 }) {
   const { t, locale } = useT();
@@ -78,6 +81,7 @@ export function PriceCompare({
   const { getToken } = useAuth();
   const adult = useSyncExternalStore(subscribe, readAdult, () => false);
   const [state, setState] = useState<{ key: string; busy: boolean; result: CompareResponse | null; error: string | null } | null>(null);
+  const [askAdult, setAskAdult] = useState(autoStart);
   const lastKey = useRef<string | null>(null);
 
   const key = compareKey(title, lookupTarget(url));
@@ -103,17 +107,18 @@ export function PriceCompare({
   );
 
   useEffect(() => {
-    if (!enabled || !shouldCompare(key, lastKey.current)) return;
-    const timer = setTimeout(() => void run(key), COMPARE_DEBOUNCE_MS);
+    // Only the first search can start this way, however often the title or link changes afterwards.
+    if (!autoStart || !enabled || !key || lastKey.current !== null) return;
+    const timer = setTimeout(() => void run(key), 0);
     return () => clearTimeout(timer);
-  }, [enabled, key, run]);
+  }, [autoStart, enabled, key, run]);
 
-  if (!capabilities?.cheapest || !key) return null;
+  if (!capabilities?.cheapest) return null;
 
-  if (!adult) {
+  if (askAdult && !adult && key) {
     return (
       <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm text-stone-700">
-        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-rose-600" checked={false} onChange={confirmAdult} />
+        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-rose-600" checked={false} onChange={() => { confirmAdult(); void run(key); }} />
         <span>
           {t("lists.compare.enable")}
           <span className="block text-xs text-stone-500">{t("lists.compare.enableHint")}</span>
@@ -122,11 +127,27 @@ export function PriceCompare({
     );
   }
 
-  if (!state) return null;
-  if (state.busy) return <p className="text-sm text-stone-500">{t("lists.compare.searching")}</p>;
-  if (state.error) return <p role="alert" className="text-sm text-red-700">{state.error}</p>;
-  const result = state.result;
-  if (!result) return null;
+  if (state?.busy) {
+    return (
+      <p role="status" className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm text-stone-600">
+        <span aria-hidden className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-stone-300 border-t-rose-600 motion-reduce:animate-none" />
+        {t("lists.compare.searching")}
+      </p>
+    );
+  }
+
+  const result = key ? (state?.result ?? null) : null;
+  const canSearch = Boolean(state?.error) || !state || shouldCompare(key, state.key);
+  const button = canSearch && (
+    <div className="space-y-1">
+      {state?.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
+      <button type="button" className="btn-secondary" disabled={!key} onClick={() => (adult && key ? void run(key) : setAskAdult(true))}>
+        {t(result ? "lists.compare.again" : "lists.compare.button")}
+      </button>
+      {!result && <p className="text-xs text-stone-500">{t(key ? "lists.compare.buttonHint" : "lists.compare.needTitle")}</p>}
+    </div>
+  );
+  if (!result) return button;
 
   const amazon = result.offers.find(isAmazonDe);
   const best = bestSaving(result.offers, currentPrice);
@@ -136,9 +157,9 @@ export function PriceCompare({
       <p className={`font-medium ${best ? "text-green-800" : "text-stone-800"}`}>
         {best
           ? t("lists.compare.cheaper", { saving: formatPrice(best.saving, locale), store: best.offer.store })
-          : result.offers.length > 0
-            ? t("lists.compare.noCheaper")
-            : t("lists.compare.none")}
+          : result.offers.length === 0
+            ? t("lists.compare.none")
+            : t(currentPrice === null ? "lists.compare.found" : "lists.compare.noCheaper")}
       </p>
 
       {result.offers.length > 0 && (
@@ -231,6 +252,7 @@ export function PriceCompare({
           className="h-20 w-full rounded-lg border border-stone-200 bg-white"
         />
       )}
+      {button}
     </div>
   );
 }
