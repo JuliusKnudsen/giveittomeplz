@@ -4,7 +4,7 @@ import type { Song } from "@/lib/songs";
 /**
  * Danish songs for children, sorted by title. Full lyrics are included only when everyone who wrote the words and the
  * tune died at least 70 years ago, or for documented old folk rhymes. Checked 2026-12-25 against Danish Wikisource
- * (texts, years) and Wikipedia (authors); spelling is lightly modernised. When in doubt: no `lyrics`, only the link.
+ * (texts, years) and Wikipedia (authors, and the texts not on Wikisource); spelling is lightly modernised. When in doubt: no `lyrics`, only the link.
  * Links must go to pages without advertising. Nothing personal belongs in this file: the repository is public.
  */
 export const SONGS: Song[] = [
@@ -93,10 +93,30 @@ som han os lod åbenbare
   {
     id: "den-lille-ole-med-paraplyen",
     title: "Den lille Ole med paraplyen",
-    words: "Peter Lemche",
+    words: "Peter Lemche, 1873",
     music: "Ole Jacobsen",
     themes: ["lullaby", "evening"],
     link: "https://da.wikipedia.org/wiki/Den_lille_Ole_med_Paraplyen",
+    free: 1921,
+    lyrics: `Den lille Ole med paraplyen,
+ham kender alle småfolk i byen,
+hver lille pige, hver lille dreng
+han genner skælmsk i sin lille seng.
+
+Dog vil han først paraplyen brede
+og uskylds hygge om lejet sprede,
+så vil i drømme den lille fyr
+fortælle dejlige eventyr.
+
+Han kan fortælle om stjerner klare,
+om himlens hellige engleskare
+og om den yndige, milde fe,
+som alle børn vil så gerne se.
+
+Og har om dagen de artig været
+og kærlig fader og moder æret,
+da kan så glade til sengs de gå
+og drømme sødt om Guds engle små.`,
   },
   {
     id: "der-bor-en-bager",
@@ -107,28 +127,62 @@ som han os lod åbenbare
     link: "https://da.wikipedia.org/wiki/Der_bor_en_bager_p%C3%A5_N%C3%B8rregade",
   },
   {
-    id: "du-som-har-taendt-millioner-af-stjerner",
-    title: "Du, som har tændt millioner af stjerner",
-    words: "Johannes Johansen",
-    music: "Erik Sommer",
-    themes: ["evening"],
-    link: "https://da.wikipedia.org/wiki/Du,_som_har_t%C3%A6ndt_millioner_af_stjerner",
-  },
-  {
-    id: "elefantens-vuggevise",
-    title: "Elefantens vuggevise",
-    words: "Harald H. Lund",
-    music: "Mogens Jermiin Nissen",
-    themes: ["lullaby", "animals"],
-    link: "https://da.wikipedia.org/wiki/Elefantens_vuggevise",
-  },
-  {
     id: "et-barn-er-foedt-i-betlehem",
     title: "Et barn er født i Betlehem",
-    words: "N.F.S. Grundtvig",
-    music: null,
+    words: "N.F.S. Grundtvig, 1820",
+    music: "gammel tysk melodi",
     themes: ["christmas"],
-    link: "https://da.wikipedia.org/wiki/Et_barn_er_f%C3%B8dt_i_Betlehem",
+    link: "https://da.wikisource.org/wiki/Et_barn_er_f%C3%B8dt_i_Betlehem",
+    free: 1872,
+    lyrics: `Et barn er født i Bethlehem,
+Bethlehem,
+thi glæder sig Jerusalem.
+Halleluja, halleluja!
+
+En fattig jomfru sad i løn,
+sad i løn,
+og fødte himlens kongesøn.
+Halleluja, halleluja!
+
+Han lagdes i et krybberum,
+krybberum,
+Guds engle sang med fryd derom.
+Halleluja, halleluja!
+
+Og østens vise ofred der,
+ofred der,
+Guld, røgelse og myrra skær.
+Halleluja, halleluja!
+
+Forvunden er nu al vor nød,
+al vor nød,
+os er i dag en frelser fød.
+Halleluja, halleluja!
+
+Guds kære børn vi blev påny,
+blev påny,
+skal holde jul i himmelby.
+Halleluja, halleluja!
+
+På stjernetæpper lyse blå,
+lyseblå,
+skal glade vi til kirke gå.
+Halleluja, halleluja!
+
+Guds engle der os lære brat,
+lære brat,
+at synge, som de sang i nat.
+Halleluja, halleluja!
+
+Da vorde engle vi som de,
+vi som de,
+Guds milde ansigt skal vi se.
+Halleluja, halleluja!
+
+Ham være pris til evig tid,
+evig tid,
+for frelser bold og broder blid!
+Halleluja, halleluja!`,
   },
   {
     id: "fred-hviler-over-land-og-by",
@@ -176,10 +230,38 @@ og dem, jeg aldrig så!`,
   {
     id: "glade-jul-dejlige-jul",
     title: "Glade jul, dejlige jul",
-    words: "B.S. Ingemann",
+    words: "B.S. Ingemann, 1850",
     music: "Franz Xaver Gruber",
     themes: ["christmas"],
-    link: "https://da.wikipedia.org/wiki/Glade_jul,_dejlige_jul",
+    link: "https://da.wikisource.org/wiki/Glade_jul,_dejlige_jul",
+    free: 1863,
+    lyrics: `Glade jul, dejlige jul,
+engle daler ned i skjul
+Hid de flyver med paradisgrønt
+hvor de ser, hvad for Gud er kønt
+lønlig iblandt os de går
+lønlig iblandt os de går.
+
+Julefred, evige fred
+hellig sang med himmelsk lyd
+Det er englene, hyrderne så
+dengang Herren i krybben lå
+evig er englenes sang
+evig er englenes sang.
+
+Fred på jord, fryd på jord
+Jesusbarnet blandt os bor!
+Engle sjunger om barnet så smukt,
+han har Himmerigs dør oplukt,
+salig er englenes sang
+salig er englenes sang.
+
+Salig fred, himmelsk fred
+toner julenat herned!
+Engle bringer til store og små
+bud om ham, som i krybben lå;
+fryd dig, hver sjæl han har frelst!
+fryd dig, hver sjæl han har frelst!`,
   },
   {
     id: "hist-hvor-vejen-slaar-en-bugt",
@@ -311,14 +393,6 @@ Julen varer længe,
 koster mange penge.`,
   },
   {
-    id: "hoer-den-lille-staer",
-    title: "Hør, den lille stær",
-    words: "Harald Bergstedt",
-    music: "Poul Schierbeck",
-    themes: ["animals", "nature"],
-    link: "https://da.wikipedia.org/wiki/H%C3%B8r,_den_lille_st%C3%A6r",
-  },
-  {
     id: "i-oesten-stiger-solen-op",
     title: "I østen stiger solen op",
     words: "B.S. Ingemann, 1837",
@@ -364,10 +438,50 @@ og fra dit paradis.`,
   {
     id: "jeg-er-havren",
     title: "Jeg er havren",
-    words: "Jeppe Aakjær",
+    words: "Jeppe Aakjær, 1916",
     music: "Aksel Agerby",
     themes: ["nature"],
-    link: "https://da.wikipedia.org/wiki/Jeg_er_havren",
+    link: "https://da.wikisource.org/wiki/Jeg_er_havren",
+    free: 1942,
+    lyrics: `Jeg er havren, jeg har bjælder på
+mer end tyve tror jeg på hvert strå
+Bonden kalder dem for mine fold.
+Gud velsigne ham den bondeknold.
+
+Jeg blev sået, mens glade lærker sang
+over grønne banker dagen lang.
+Humlen brumled dybt sin melodi
+og et rylefløjt gled ind deri
+
+Mens i dug jeg groede fod for fod
+groede sangen sammen med min rod
+den, som ydmyg lægger øret til
+hører lærkens triller i mit spil.
+
+Det kan kolde hjerner ej forstå
+Jeg er lærkesangen på et strå,
+livets rytme døbt i sommerdræ
+mer end gumlekost for øg og fæ
+
+Jeg er ven med dug og grødevejr
+ven med landets lyse bøgetræer
+ven med al den danske sæd, der gror
+øst for hav og vest for sund og fjord.
+
+Jeg får solens sidste lange blink
+før den dukker ned bag gullig brink
+og når aftenklokken ringer fred
+står jeg på min tå og ringler med.
+
+Jeg skal ringle barnet til dets seng
+ringle tågen på af sump og eng
+ringle freden over hjemmet ind
+ringle bønnen frem i fromme sind
+
+Jeg er havren. Mine bjælder går
+over lyse vange år for år
+ringler om, hvor sang og kærve gror
+herligt sammen på den danske jord`,
   },
   {
     id: "jeg-gik-mig-over-soe-og-land",
@@ -389,28 +503,45 @@ de har hjemme i Trampeland.
 (Fortsæt med Pegeland, Hinkeland, Klappeland, Hoppeland, Nikkeland og Kysseland.)`,
   },
   {
-    id: "jeg-ved-en-laerkerede",
-    title: "Jeg ved en lærkerede",
-    words: "Harald Bergstedt",
-    music: "Carl Nielsen",
-    themes: ["animals", "nature"],
-    link: "https://da.wikipedia.org/wiki/Jeg_ved_en_l%C3%A6rkerede",
-  },
-  {
     id: "lille-peter-edderkop",
     title: "Lille Peter Edderkop",
     words: null,
     music: null,
     themes: ["animals", "play"],
     link: "https://da.wikipedia.org/wiki/Lille_Peter_Edderkop",
+    free: "traditional",
+    lyrics: `Lille Peter Edderkop
+kravlede op ad muren.
+Så kom regnen
+og skyllede Peter ned.
+Så kom solen
+og tørrede Peters krop.
+Lille Peter Edderkop
+kravled’ atter op.`,
   },
   {
     id: "marken-er-mejet",
     title: "Marken er mejet",
-    words: "Mads Hansen",
+    words: "Mads Hansen, 1868, efter Adolph von der Recke",
     music: "folkemelodi",
     themes: ["nature"],
-    link: "https://da.wikipedia.org/wiki/Marken_er_mejet",
+    link: "https://da.wikisource.org/wiki/Marken_er_mejet",
+    free: 1880,
+    lyrics: `Marken er mejet, og høet er høstet,
+kornet er i laderne, og høet står i hæs.
+Frugten er plukket, og træet er rystet,
+og nu går det hjemad med det allersidste læs.
+(: Rev vi marken let,
+det er gammel ret,
+fuglen og den fattige skal også være mæt. :)
+
+Loen vi pynter med blomster og blade,
+vi har georginer og bonderoser nok.
+Børnene danser allerede så glade,
+alle vore piger står ventende i flok.
+(: Bind så korn i krans,
+hurra, her til lands
+sluttes altid høsten med et gilde og en dans. :)`,
   },
   {
     id: "mester-jakob",
@@ -419,6 +550,11 @@ de har hjemme i Trampeland.
     music: "fransk folkemelodi",
     themes: ["morning"],
     link: "https://da.wikipedia.org/wiki/Mester_Jakob",
+    free: "traditional",
+    lyrics: `Mester Jakob, Mester Jakob,
+sover du, sover du?
+Hører du ej klokken, hører du ej klokken?
+Bim, bam, bum, bim, bam, bum!`,
   },
   {
     id: "nu-er-det-jul-igen",
@@ -491,22 +627,6 @@ evindelig være du lovpriset.`,
     link: "https://da.wikipedia.org/wiki/P%C3%A5_loftet_sidder_nissen_med_sin_julegr%C3%B8d",
   },
   {
-    id: "regnvejrsdag-i-november",
-    title: "Regnvejrsdag i november",
-    words: "Ebba Munk Pedersen",
-    music: "Pia Raug",
-    themes: ["nature"],
-    link: "https://da.wikipedia.org/wiki/Regnvejrsdag_i_november",
-  },
-  {
-    id: "se-min-kjole",
-    title: "Se min kjole",
-    words: "Gunnar Nyborg-Jensen",
-    music: "Gunnar Nyborg-Jensen",
-    themes: ["play", "nature"],
-    link: "https://da.wikipedia.org/wiki/Se_min_kjole_(sang)",
-  },
-  {
     id: "sneflokke-kommer-vrimlende",
     title: "Sneflokke kommer vrimlende",
     words: "Jeppe Aakjær, 1916",
@@ -542,20 +662,84 @@ og spidder sne på piggene,
 og nu kom Kjørmes-Knud!`,
   },
   {
-    id: "solen-er-saa-roed-mor",
-    title: "Solen er så rød, mor",
-    words: "Harald Bergstedt",
-    music: "Carl Nielsen",
-    themes: ["lullaby", "evening"],
-    link: "https://da.wikipedia.org/wiki/Solen_er_saa_r%C3%B8d,_Mor",
-  },
-  {
     id: "spurven-sidder-stum-bag-kvist",
     title: "Spurven sidder stum bag kvist",
-    words: "Jeppe Aakjær",
+    words: "Jeppe Aakjær, 1910",
     music: "Thorvald Aagaard",
     themes: ["winter", "evening"],
-    link: "https://da.wikipedia.org/wiki/Spurven_sidder_stum_bag_kvist",
+    link: "https://da.wikisource.org/wiki/Spurven_sidder_stum_bag_kvist",
+    free: 1937,
+    lyrics: `Spurven sidder stum bag kvist;
+såmænd, om ej det fyger!
+Kålgårdspilen piber trist
+for nordenblæstens byger.
+Lul – lul! Rokken går
+støt i moders stue,
+og jo mere vinden slår,
+des mer får arnen lue.
+
+Skarpe smæld af branket malt,
+og karters kåde skratten,
+fjerne grynt af husets galt
+og barneleg med katten –
+Lul – lul! Rokken går,
+flittig foden træder,
+kun sålænge hjulet står,
+som lille søster græder.
+
+Far har røgtet kvæget ind,
+med halmen tættet karmen,
+gnedet grisens blanke skind,
+at den må holde varmen.
+Lul – lul! Rokken går!
+Far mod stuen stiler,
+mor en bugt på tråden slår,
+ser op på far og smiler.
+
+Barnet i sin mørkningskrog
+ta'r søvnig til at gabe,
+snart det vil sin billedbog
+af de småhænder tabe.
+Lul – lul! Rokken går!
+Ild om gryden slikker,
+vejrets svøb om gavlen slår,
+og hagl mod ruden klikker.
+
+Mor kan næppe se sit spind
+og næppe tråden mage;
+hej, da bæres lyset ind
+og stilles i sin stage.
+Lul – lul! Rokken går!
+Tenens rappe vinge
+over fyrrebjælken sår
+en skok af skyggeringe.
+
+Pigen nys fra gruens glød
+svang bort den sorte gryde,
+sænked den i sengens skjød
+for grødens trods at bryde.
+Lul – lul! Rokken går!
+Nadverbordet samler;
+store sidder, mindre står
+på bænk og bitte skamler.
+
+Far ta'r ned så tung en bog,
+med Gud han hvisker sammen,
+famler lidt ved spændets krog
+og lukker med et: Amen!
+Lul – lul! Rokken går,
+ensomheden synger,
+mulmet tæt om taget står,
+og sneen går i dynger.
+
+Her ved moders gamle rok
+hun lærte mig at stave,
+synge om „den hvide flok“
+og „al hans nådegave“
+Lul – lul! Rokken står!
+Men dens nyn og sange
+vemodsfuldt mod hjertet går,
+når kvældene bli'r lange.`,
   },
   {
     id: "stille-hjerte-sol-gaar-ned",

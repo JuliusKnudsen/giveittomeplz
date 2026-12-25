@@ -9,7 +9,7 @@ import { OtherHome } from "./other-home";
 import { SongList } from "./song-list";
 import { SongView } from "./song-view";
 
-/** Shows the section to the site owner when it is hidden from everyone else. The server decides; nothing is in the page until it says yes. */
+/** Shows the section to special users while it is locked for everyone else. The server decides; nothing is in the page until it says yes. */
 export function OwnerGate({ view, songId }: { view: "home" | "songs" | "song"; songId?: string }) {
   const { t } = useT();
   const { user, loading, getToken } = useAuth();

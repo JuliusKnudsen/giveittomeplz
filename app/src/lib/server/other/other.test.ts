@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as otherRoute from "@/app/api/other/route";
 import * as songsRoute from "@/app/api/other/songs/route";
 import { filterSongs, isPublicDomain, SONG_THEMES } from "@/lib/songs";
+import { isAdmin } from "../admin";
 import { SONGS } from "./songs";
 
 const as = (name?: string) => new Request("http://localhost/api/other", { headers: name ? { authorization: `Bearer dev:${name}` } : {} });
@@ -15,9 +16,7 @@ describe("the song collection", () => {
       if (song.free === "traditional") expect(song.words, song.id).toBeNull();
     }
     // Often mistaken for old songs: Harald Bergstedt died in 1965.
-    for (const id of ["solen-er-saa-roed-mor", "jeg-ved-en-laerkerede", "hoer-den-lille-staer"]) {
-      expect(SONGS.find((song) => song.id === id)).not.toHaveProperty("lyrics");
-    }
+    expect(SONGS.some((song) => song.words?.includes("Bergstedt"))).toBe(false);
   });
 
   it("counts 70 full years after the last author's death", () => {
@@ -39,7 +38,7 @@ describe("the song collection", () => {
   it("can be searched and filtered", () => {
     const all = { query: "", theme: null, withLyrics: false };
     expect(filterSongs(SONGS, all)).toHaveLength(SONGS.length);
-    expect(filterSongs(SONGS, { ...all, query: "SOLEN ER så rød mor" }).map((song) => song.id)).toEqual(["solen-er-saa-roed-mor"]);
+    expect(filterSongs(SONGS, { ...all, query: "LILLE peter, edderkop" }).map((song) => song.id)).toEqual(["lille-peter-edderkop"]);
     expect(filterSongs(SONGS, { ...all, query: "katten står og krummer ryg" }).map((song) => song.id)).toEqual(["hist-hvor-vejen-slaar-en-bugt"]);
     expect(filterSongs(SONGS, { ...all, theme: "lullaby", withLyrics: true }).every((song) => song.lyrics && song.themes.includes("lullaby"))).toBe(true);
     expect(filterSongs(SONGS, { ...all, query: "findes ikke" })).toEqual([]);
@@ -54,10 +53,11 @@ describe("who may see the section", () => {
   });
   afterEach(() => {
     delete process.env.ADMIN_UIDS;
+    delete process.env.SPECIAL_UIDS;
     delete process.env.OTHER_VISIBILITY;
   });
 
-  it("is only the owner unless it is opened explicitly", async () => {
+  it("is closed unless it is opened explicitly", async () => {
     for (const route of [otherRoute, songsRoute]) {
       expect((await route.GET(as())).status).toBe(404);
       expect((await route.GET(as("someone"))).status).toBe(404);
@@ -65,6 +65,16 @@ describe("who may see the section", () => {
     }
     process.env.OTHER_VISIBILITY = "Everyone?";
     expect((await songsRoute.GET(as())).status).toBe(404);
+  });
+
+  it("lets special users in without making them admins", async () => {
+    process.env.SPECIAL_UIDS = "dev-friend, dev-other";
+    for (const route of [otherRoute, songsRoute]) {
+      expect((await route.GET(as("friend"))).status).toBe(200);
+      expect((await route.GET(as("someone"))).status).toBe(404);
+      expect((await route.GET(as())).status).toBe(404);
+    }
+    expect(isAdmin("dev-friend")).toBe(false);
   });
 
   it("is everyone when OTHER_VISIBILITY=everyone", async () => {

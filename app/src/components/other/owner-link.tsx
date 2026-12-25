@@ -6,7 +6,7 @@ import { useAuth } from "@/components/auth-provider";
 import { api } from "@/lib/api-client";
 import { useT } from "@/lib/i18n/client";
 
-/** The way into the section while it is hidden: shown on the account page, to the site owner only. */
+/** The way into the section while it is hidden: shown on the account page, to special users only. */
 export function OwnerOtherLink() {
   const { t } = useT();
   const { user, getToken } = useAuth();
@@ -23,7 +23,7 @@ export function OwnerOtherLink() {
         if (!cancelled && ownerOnly) setAllowedUid(uid);
       })
       .catch(() => {
-        // Everyone but the owner gets a 404, which simply means no link.
+        // Everyone else gets a 404, which simply means no link.
       });
     return () => {
       cancelled = true;
