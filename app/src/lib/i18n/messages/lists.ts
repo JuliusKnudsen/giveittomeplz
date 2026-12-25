@@ -112,7 +112,7 @@ export const lists = defineArea({
     "compare.found": "Her er de priser, vi fandt.",
     "compare.enable": "Jeg er mindst 18 år – start søgningen",
     "compare.enableHint":
-      "Googles vilkår for AI-søgning kræver det. Vi spørger kun én gang i denne browser. Ønskets navn og link sendes til søgningen, og resultatet gemmes ikke.",
+      "Googles vilkår for AI-søgning kræver det. Vi spørger kun én gang i denne browser. Ønskets navn og link sendes til søgningen, og resultatet gemmes ikke, bortset fra det tilbud, du selv vælger.",
     "compare.searching": "Søger i danske butikker og på Amazon.de… Det tager typisk et halvt minut.",
     "compare.cheaper": "Fundet {saving} billigere hos {store}.",
     "compare.noCheaper": "Din pris ser ud til at være blandt de billigste.",
@@ -270,7 +270,7 @@ export const lists = defineArea({
     "compare.found": "Here are the prices we found.",
     "compare.enable": "I'm at least 18 years old – start the search",
     "compare.enableHint":
-      "Google's terms for AI search require it. We only ask once in this browser. The wish's name and link are sent to the search, and the result isn't saved.",
+      "Google's terms for AI search require it. We only ask once in this browser. The wish's name and link are sent to the search, and the result isn't saved, except for the offer you choose yourself.",
     "compare.searching": "Searching Danish shops and Amazon.de… This usually takes half a minute.",
     "compare.cheaper": "Found {saving} cheaper at {store}.",
     "compare.noCheaper": "Your price looks to be among the cheapest.",
