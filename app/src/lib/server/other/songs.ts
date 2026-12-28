@@ -3,8 +3,9 @@ import type { Song } from "@/lib/songs";
 
 /**
  * Danish songs for children, sorted by title. Full lyrics are included only when everyone who wrote the words and the
- * tune died at least 70 years ago, or for documented old folk rhymes. Checked 2026-12-25 against Danish Wikisource
- * (texts, years) and Wikipedia (authors, and the texts not on Wikisource); spelling is lightly modernised. When in doubt: no `lyrics`, only the link;
+ * tune died at least 70 years ago, or for documented old folk rhymes. Compared word by word 2026-12-27: hymns with Den
+ * Danske Salmebog, poems with Kalliope and the first printings, the rest with Wikisource/Wikipedia. Do not copy from Wikisource
+ * alone, its texts had errors. Spelling is lightly modernised. When in doubt: no `lyrics`, only the link;
  * special users can save their own private copy of those texts, which lives in the database and never here.
  * Links must go to pages without advertising. Nothing personal belongs in this file: the repository is public.
  */
@@ -93,51 +94,51 @@ som han os lod åbenbare
     // Harder set the finished poem to music after Munk's death, so the words follow Munk's own term.
     free: 1944,
     lyrics: `Hvad var det dog, der skete?
-Mit hjerte hårdt og koldt som kvarts
+Mit vinterfrosne hjertes kvarts
 må smelte ved at se det
 den første dag i marts.
 Hvad gennembrød den sorte jord
-og gav den med sit dybblå flor
+og gav den med sit søblå flor
 et stænk af himlens tone?
 Den lille anemone,
 jeg planted der i fjor.
 
 På Lolland jeg den hented,
-en hilsen fra min fødeø.
+et kærtegn fra min fødeø.
 Så gik jeg her og vented
-og tænkte: den må dø.
-Den savner jo sit skovkvarter,
+og tænkte, den må dø;
+den savner jo sit skovkvarter,
 sin lune luft, sit fede ler;
 i denne fjendske zone
-forgår min anemone,
+forgår min anemone;
 jeg ser den aldrig mer.
 
 Nu står den der og nikker
-med smil i Jyllands skarpe grus,
+så sejersæl i Jyllands grus,
 ukuelig og sikker
-trods havets storm og gus,
-som om alverdens modstand her
+trods ensomhed og gus,
+som om alverdens modgang her
 har givet den et større værd,
 en lille amazone
-og dog min anemone,
-jomfruelig og skær.
+og dog min anemone
+som søens bølge skær.
 
 Hvad var det dog, der skete?
 Mit hjerte koldt og hårdt som kvarts
 det smelter ved at se det
 den første dag i marts.
-Jeg mindes, under vinters had
-jeg intet mere håb besad.
-Gør med sin vårblå krone
-den lille anemone
-igen mit hjerte glad?
+Jeg tænkte: “Evigt skiltes ad
+min sjæl og glæden”, da jeg sad
+i vintrens grumme done.
+Nu gør min anemone
+mig atter fri og glad.
 
-Ja, denne rene farve
+For denne rene farve
 den er mig som en vårens dåb,
-der nådig la’r mig arve
+den la’r mig nyfødt arve
 en evighed af håb.
-Så bøjer jeg mig ned mod jord
-og kysser ømt dit silkeflor,
+Så bøjer jeg mig da mod jord
+og stryger ømt dit silkeflor,
 en flig af nådens trone.
 Du lille anemone,
 hvor er vor skaber stor!`,
@@ -194,14 +195,14 @@ og drømme sødt om Guds engle små.`,
     themes: ["christmas"],
     link: "https://da.wikisource.org/wiki/Et_barn_er_f%C3%B8dt_i_Betlehem",
     free: 1872,
-    lyrics: `Et barn er født i Bethlehem,
-Bethlehem,
-thi glæder sig Jerusalem.
+    lyrics: `Et barn er født i Betlehem,
+Betlehem,
+thi glæde sig Jerusalem!
 Halleluja, halleluja!
 
 En fattig jomfru sad i løn,
 sad i løn,
-og fødte himlens kongesøn.
+og fødte Himlens kongesøn.
 Halleluja, halleluja!
 
 Han lagdes i et krybberum,
@@ -211,7 +212,7 @@ Halleluja, halleluja!
 
 Og østens vise ofred der,
 ofred der,
-Guld, røgelse og myrra skær.
+guld, røgelse og myrra skær.
 Halleluja, halleluja!
 
 Forvunden er nu al vor nød,
@@ -219,12 +220,12 @@ al vor nød,
 os er i dag en frelser fød.
 Halleluja, halleluja!
 
-Guds kære børn vi blev påny,
-blev påny,
+Guds kære børn vi blev på ny,
+blev på ny,
 skal holde jul i himmelby.
 Halleluja, halleluja!
 
-På stjernetæpper lyse blå,
+På stjernetæpper lyseblå,
 lyseblå,
 skal glade vi til kirke gå.
 Halleluja, halleluja!
@@ -252,40 +253,45 @@ Halleluja, halleluja!`,
     themes: ["evening", "lullaby"],
     link: "https://da.wikisource.org/wiki/Fred_hviler_over_land_og_by",
     free: 1862,
-    lyrics: `Fred hviler over land og by
-ej verden larmer mer
-fro smiler månen til sin sky
+    lyrics: `Fred hviler over land og by,
+ej verden larmer mer;
+fro smiler månen til sin sky,
 til stjerne stjerne ser.
 
 Og søen blank og rolig står
-med himlen i sin favn
+med himlen i sin favn;
 på dammen fjerne vogter går
 og lover Herrens navn.
 
-Der er så stille og så tyst
-i himmel og på jord
-vær også stille i mit bryst
-du flygtning, som dér bor.
+Det er så fredeligt, så tyst
+i himmel og på jord;
+vær også stille i mit bryst,
+du flygtning, som der bor!
 
-Slut fred, o hjerte, med hver sjæl
+Slut fred, o hjerte, med hver sjæl,
 som her dig ej forstår!
 Se, over by og dal i kvæld
 nu fredens engel går.
 
-Som du han er en fremmed her
-til Himlen står hans hu
+Som du han er en fremmed her,
+til Himlen står hans hu;
 dog i det stille stjerneskær
-han våger her som du.
+han dvæler her som du.
 
-O, lær af ham din aftensang
-Fred med hver sjæl på jord
+O, lær af ham din aftensang:
+Fred med hver sjæl på jord!
 Til samme himmel går vor gang,
 adskilles end vort spor.
 
-Fred med hvert hjerte fjern og nær
-som uden ro må slå.
-Fred med de få, som har mig kær
-og dem, jeg aldrig så!`,
+Fred med hvert hjerte, fjern og nær,
+som uden ro mon slå!
+Fred med de få, som mig har kær,
+og dem, jeg aldrig så!
+
+Fred med hver ånd, som hader mig!
+Den skal mig elske vist,
+når samlet i Guds Himmerig
+vi ham lovprise hist.`,
   },
   {
     id: "glade-jul-dejlige-jul",
@@ -296,32 +302,32 @@ og dem, jeg aldrig så!`,
     link: "https://da.wikisource.org/wiki/Glade_jul,_dejlige_jul",
     free: 1863,
     lyrics: `Glade jul, dejlige jul,
-engle daler ned i skjul
-Hid de flyver med paradisgrønt
-hvor de ser, hvad for Gud er kønt
-lønlig iblandt os de går
-lønlig iblandt os de går.
+engle dale ned i skjul!
+Hid de flyve med paradisgrønt,
+hvor de se, hvad for Gud er kønt,
+lønlig iblandt os de gå,
+lønlig iblandt os de gå.
 
-Julefred, evige fred
-hellig sang med himmelsk lyd
-Det er englene, hyrderne så
-dengang Herren i krybben lå
-evig er englenes sang
+Julefryd, evige fryd,
+hellig sang med himmelsk lyd!
+Det er englene, hyrderne så,
+dengang Herren i krybben lå,
+evig er englenes sang,
 evig er englenes sang.
 
-Fred på jord, fryd på jord
+Fred på jord, fryd på jord,
 Jesusbarnet blandt os bor!
-Engle sjunger om barnet så smukt,
+Engle sjunge om barnet så smukt,
 han har Himmerigs dør oplukt,
-salig er englenes sang
+salig er englenes sang,
 salig er englenes sang.
 
 Salig fred, himmelsk fred
 toner julenat herned!
-Engle bringer til store og små
-bud om ham, som i krybben lå;
-fryd dig, hver sjæl han har frelst!
-fryd dig, hver sjæl han har frelst!`,
+Engle bringe til store og små
+bud om ham, som i krybben lå,
+fryd dig, hver sjæl, han har frelst,
+fryd dig, hver sjæl, han har frelst!`,
   },
   {
     id: "hist-hvor-vejen-slaar-en-bugt",
@@ -460,40 +466,40 @@ koster mange penge.`,
     themes: ["morning"],
     link: "https://da.wikisource.org/wiki/I_%C3%B8sten_stiger_solen_op",
     free: 1862,
-    lyrics: `I østen stiger solen op
-den spreder guld på sky
-går over hav og bjergetop
-går over land og by
+    lyrics: `I østen stiger solen op:
+Den spreder guld på sky,
+går over hav og bjergetop,
+går over land og by.
 
-Den kommer fra den favre kyst
+Den kommer fra den favre kyst,
 hvor Paradiset lå;
 den bringer lys og liv og lyst
 til store og til små.
 
 Den hilser os endnu så smukt
-fra Edens morgenrød -
+fra Edens morgenrød,
 hvor træet stod med evig frugt,
 hvor livets væld udflød.
 
-Den hilser os fra livets hjem
+Den hilser os fra livets hjem,
 hvor størst Guds lys oprandt
-med stjernen over Betlehem
-som Østens vise fandt.
+med stjernen over Betlehem,
+som østens vise fandt.
 
 Og med Guds sol udgår fra øst
-en himmelsk glans på jord
-et glimt fra Paradisets kyst
+en himmelsk glans på jord,
+et glimt fra Paradisets kyst,
 hvor livets abild gror.
 
-Og alle stjerner neje sig
-hvor østens sol går frem
-den synes dem hin stjerne lig
+Og alle stjerner neje sig,
+hvor østens sol går frem:
+den synes dem hin stjerne lig,
 der stod ved Betlehem.
 
 Du soles sol fra Betlehem!
-hav tak og lov og pris
+Hav tak og lov og pris
 for hvert et glimt fra lysets hjem
-og fra dit paradis.`,
+og fra dit Paradis!`,
   },
   {
     id: "jeg-er-havren",
@@ -503,45 +509,45 @@ og fra dit paradis.`,
     themes: ["nature"],
     link: "https://da.wikisource.org/wiki/Jeg_er_havren",
     free: 1942,
-    lyrics: `Jeg er havren, jeg har bjælder på
-mer end tyve tror jeg på hvert strå
+    lyrics: `Jeg er havren, jeg har bjælder på,
+mer end tyve, tror jeg, på hvert strå.
 Bonden kalder dem for mine fold.
-Gud velsigne ham den bondeknold.
+Gud velsigne ham, den bondeknold!
 
 Jeg blev sået, mens glade lærker sang
 over grønne banker dagen lang.
-Humlen brumled dybt sin melodi
-og et rylefløjt gled ind deri
+Humlen brumled dybt sin melodi,
+og et rylefløjt gled ind deri.
 
-Mens i dug jeg groede fod for fod
-groede sangen sammen med min rod
-den, som ydmyg lægger øret til
+Mens i dug jeg groede fod for fod,
+groede sangen sammen med min rod;
+den, som ydmyg lægger øret til,
 hører lærkens triller i mit spil.
 
-Det kan kolde hjerner ej forstå
+Det kan kolde hjerner ej forstå:
 Jeg er lærkesangen på et strå,
-livets rytme døbt i sommerdræ
-mer end gumlekost for øg og fæ
+livets rytme døbt i sommerdræ,
+mer end gumlekost for øg og fæ.
 
-Jeg er ven med dug og grødevejr
-ven med landets lyse bøgetræer
+Jeg er ven med dug og grødevejr,
+ven med landets lyse bøgetræer,
 ven med al den danske sæd, der gror
 øst for hav og vest for sund og fjord.
 
-Jeg får solens sidste lange blink
-før den dukker ned bag gullig brink
-og når aftenklokken ringer fred
+Jeg får solens sidste lange blink,
+før den dukker ned bag gullig brink,
+og når aftenklokken ringer fred,
 står jeg på min tå og ringler med.
 
-Jeg skal ringle barnet til dets seng
-ringle tågen på af sump og eng
-ringle freden over hjemmet ind
-ringle bønnen frem i fromme sind
+Jeg skal ringle barnet til dets seng,
+ringle tågen op af sump og eng,
+ringle freden over hjemmet ind,
+ringle bønnen frem i fromme sind.
 
 Jeg er havren. Mine bjælder går
-over lyse vange år for år
+over lyse vange år for år,
 ringler om, hvor sang og kærve gror
-herligt sammen på den danske jord`,
+herligt sammen på den danske jord.`,
   },
   {
     id: "jeg-gik-mig-over-soe-og-land",
@@ -669,30 +675,30 @@ som ledet har min fod i dag!`,
     themes: ["morning", "animals", "nature"],
     link: "https://da.wikisource.org/wiki/Nu_titte_til_hinanden",
     free: 1862,
-    lyrics: `Nu titte til hinanden de favre blomster små
-de muntre fugle kalde på hverandre
-nu alle jordens børn deres øjne opslå
+    lyrics: `Nu titte til hinanden de favre blomster små,
+de muntre fugle kalde på hverandre;
+nu alle jordens børn deres øjne opslå,
 nu sneglen med hus på ryg vil vandre.
 
-Den kære Gud og skaber, den mindste orm er nær
-han føder fugl og markens lilje klæder.
-Dog menneskenes børn har han allermest kær
+Den kære Gud og Skaber den mindste orm er nær:
+han føder fugl og markens lilje klæder;
+dog menneskenes børn har han allermest kær,
 Gud ånder på øjet, når det græder.
 
-Guds søn var selv et barn, og på krybbestrå han lå
-hans vugge stod på jord foruden gænge
-Guds himmeriges fryd har han lovet de små
+Guds Søn var selv et barn, og på krybbestrå han lå,
+hans vugge stod på jord foruden gænge.
+Guds Himmeriges fryd har han lovet de små
 og blomster fra Paradisets enge.
 
-Guds søn har os så kær, han er børnevennen stor,
-han bærer barnet op til Gud på armen
-han storm og hav betvang, da han vandred på jord
-men børnene leged’ ham ved barmen.
+Guds Søn har os så kær, han er børnevennen stor,
+han bærer barnet op til Gud på armen;
+han storm og hav betvang, da han vandred på jord,
+men børnene leged ham ved barmen.
 
-O du, som os velsigned’ og tog i favn de små,
-en morgen se vi dig i Paradiset
+O du, som os velsigned og tog i favn de små,
+en morgen se vi dig i Paradiset;
 du lærte os til Gud vore øjne opslå,
-evindelig være du lovpriset.`,
+evindelig være du lovpriset!`,
   },
   {
     id: "puff-den-magiske-drage",
@@ -816,7 +822,7 @@ en skok af skyggeringe.
 
 Pigen nys fra gruens glød
 svang bort den sorte gryde,
-sænked den i sengens skjød
+sænked den i sengens skød
 for grødens trods at bryde.
 Lul – lul! Rokken går!
 Nadverbordet samler;
