@@ -83,7 +83,8 @@ app/                          the whole application
       login/, account/        sign-in and account settings
       support/, privacy/      funding page, privacy policy
       andet/                  the owner's personal projects (songs), noindex, can be hidden
-      admin/funding/          owner-only tip entry
+      admin/, admin/funding/  owner-only control panel and tip entry
+      indkob/, todo/          shared shopping lists and todo lists (same code)
     components/               UI (client components); list-editor.tsx, wish-form.tsx, public-wishes.tsx,
                               site-badge.tsx (shop check), price-compare.tsx, particle-field.tsx, ...
     lib/
@@ -171,11 +172,10 @@ Everything below is already set up. Values that are public are listed; secrets a
 All are documented in `app/.env.example`. In production they live in `app/apphosting.yaml`.
 
 Currently set in production: `DATA_BACKEND=firestore`, `NEXT_PUBLIC_AUTH_PROVIDERS=google`, `NEXT_PUBLIC_SITE_URL`,
-`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, the public Firebase web config, `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`, `TRUSTED_PROXY_HOPS=2`, `OTHER_VISIBILITY=special`, `SPECIAL_UIDS` (the owner), and the `GEMINI_API_KEY` secret.
+`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, the public Firebase web config, `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`, `TRUSTED_PROXY_HOPS=2`, `OTHER_VISIBILITY=special`, `ADMIN_UIDS` (the owner), and the `GEMINI_API_KEY` secret.
 
-**Not set yet (commented in `apphosting.yaml`):** `ADMIN_UIDS`, `OPERATOR_NAME`, `CONTACT_EMAIL`, `REPO_URL`, `MOBILEPAY_BOX_URL`, `BILLING_EXPORT_TABLE`.
+**Not set yet (commented in `apphosting.yaml`):** `SPECIAL_UIDS` (special users are chosen at `/admin` instead), `OPERATOR_NAME`, `CONTACT_EMAIL`, `REPO_URL`, `MOBILEPAY_BOX_URL`, `BILLING_EXPORT_TABLE`.
 The privacy page and support page read these; until they are set, the contact/operator details are simply missing.
-`ADMIN_UIDS` needs the owner's Firebase user id (shown at the bottom of `/account` when signed in).
 
 `TRUSTED_PROXY_HOPS=2` was set from memory. It should be verified on the live site (if all users share one rate-limit bucket, adjust it).
 
@@ -245,15 +245,20 @@ List editor has two tabs: **Wishes** and **List settings** (with a separate red 
 privacy page, cookie banner with consent-gated Google Analytics, home-page particle effect (`particle-field.tsx`, dots joined by fading lines, recoloured by clicking near them, respects reduced motion).
 
 **The "Andet" section (`/andet`).** The owner's personal projects, separate from the wishlists and linked only from the footer. First page: `/andet/sange`, Danish songs for children, searchable and filterable by theme, with one page per song and no ads or paid links.
-- **Who can see it:** `OTHER_VISIBILITY` in `apphosting.yaml`. `special` = locked (now): only the people in `SPECIAL_UIDS` and `ADMIN_UIDS` (Firebase ids, shown at the bottom of `/account`). The footer link disappears, the pages contain no content, `/api/other/*` answers 404 to everyone else, and special users get "Børnesange" (straight to `/andet/sange`) in the top menu and on `/account`. `SPECIAL_UIDS` gives no admin rights. `everyone` opens it again. The source code is public on GitHub either way, so the songs are never secret and the rules about lyrics still apply.
+- **Who can see it:** `OTHER_VISIBILITY` in `apphosting.yaml`. `special` = locked (now): only special users, chosen by the owner at `/admin`. The footer link disappears, the pages contain no content, `/api/other/*` answers 404 to everyone else, and special users get "Børnesange" (straight to `/andet/sange`) in the top menu and on `/account`. Being special gives no admin rights. `everyone` opens it again. The source code is public on GitHub either way, so the songs are never secret and the rules about lyrics still apply.
 - The section is always `noindex, nofollow` (`app/andet/layout.tsx`). It is not blocked in a robots.txt, because then search engines could not see the noindex.
 - **Songs** live in `lib/server/other/songs.ts`. `lyrics` only when everyone who wrote words and tune died 70+ years ago (`free` = last death year) or for a documented old folk rhyme; a test enforces this. Everything else has a link only. Special users can add such a text on the song page or from a file (`PUT /api/other/songs/[id]`, stored in `users/_special/songTexts/{songId}`). All special users share and can edit these texts (the owner's household); nobody else can ever read them, also if the section is opened. Never copy those texts into the repository, which is public. Beware of songs that feel old: "Solen er så rød, mor", "Jeg ved en lærkerede" and "Hør, den lille stær" (Harald Bergstedt, d. 1965) are protected through 2035. Link only, because the Danish text could not be confirmed as free: "Der bor en bager" (1948 text by Margrethe Lønborg Jensen, death year unknown), "Hjulene på bussen", "På loftet sidder nissen" (Danish translator unknown). "Den blå anemone" follows Kaj Munk's own term (d. 1944), because the tune was made later for the finished poem; the edition used asks for the credit shown on the page.
 - **Reading view:** everything under `/andet/sange` is dim (`.dim-page` in `globals.css` swaps the colour variables), with large letters and A−/A+. The page shows no outside links; `link` in the data is only our source reference. Special users can load many texts at once from a local file ("### Title" above each, `lib/song-file.ts`); the file never belongs in the repository.
 - Never put personal details about the owner's family there. The section stores no visitor data, so `/privacy` needed no change.
 
-**Private todo list (`/todo`).** Only for special users (`SPECIAL_UIDS`, `ADMIN_UIDS`), who get "Todo list" in the top menu; everyone else gets "page does not exist" and a 404 from `/api/todos`. Each user has their own list (`users/{uid}/todos/{id}`), not shared with other special users. One todo per line can be pasted; finished ones move to "Færdige" and can be undone. Never put the owner's actual todos in the repository.
+**Control panel (`/admin`).** For the owner only (`ADMIN_UIDS`); everyone else, special users included, gets a missing page and 404s. Two things: find any account by name, email or id and make it a special user, and switch the special users' pages (songs, shopping, todo) on and off. Off means off for everyone, also people with a link; nothing is deleted. Both are stored in `config/access` and kept in memory for 10 seconds per server (`siteAccess` in `lib/server/admin.ts`). `SPECIAL_UIDS` still works for people who must not be removable there. Accounts are read from Firebase Authentication (`lib/server/users.ts`), where a search reads through up to 10,000 accounts. With the dev login it knows the people who have used the site since the server started. New switchable page: add it to `FEATURES` in `lib/features.ts` and check `featureOn` in its API.
 
-**Shared shopping lists (`/indkob`).** Special users get "Indkøb" in the top menu and make lists, empty or from a template (`lib/shopping-templates.ts`). The address `/indkob/{secret}` is the key: anyone who has it can see, add, edit and check off without signing in; only the owner renames and deletes. A list is one document (`shoppingLists/{secret}`) with a `version`; an open page asks `?since=version` every 2.5 s (one read, 15 s after ten quiet minutes, nothing while hidden). All changes are small repeatable actions (`applyShoppingAction` in `lib/shopping.ts`, used by both server and browser), so the phone shows them at once, keeps them while offline and may send them twice. Google Analytics never runs on these pages, because it would record the secret address. Only special users can create lists; opening it to everyone changes what `/privacy` must say, so ask the owner first.
+**Shared lists: shopping (`/indkob`) and todo (`/todo`).** The same code with different words (`components/shopping/words.ts`); `kind` in the stored list tells them apart, and both use `/api/shopping`. Special users make lists, shopping lists also from a template (`lib/shopping-templates.ts`). Who may do what is decided by `roleOn` in `lib/shopping.ts`, checked by the server on every request, also the "anything new?" one:
+- **The link and its QR code** give everyone who has them `edit`, `view` or `none`, also without signing in. New shopping lists start with `edit`, new todo lists with `none` (private).
+- **People** the owner adds get `view` or `edit` and must sign in. They are found by the name on their searchable profile or by exact, confirmed email; the owner then sees the email they typed, never the person's real name. People who are not special users can be added too: they get the page in their menu but cannot make lists. The best of the person's and the link's access counts, so closing the list to someone may also mean closing the link.
+- Only the owner renames, deletes and shares.
+
+A list is one document (`shoppingLists/{secret}`) with a `version`; an open page asks `?since=version` every 2.5 s (one read, 15 s after ten quiet minutes, nothing while hidden). The version also goes up when access changes, so open pages follow along. All changes are small repeatable actions (`applyShoppingAction`, used by both server and browser), so the phone shows them at once, keeps them while offline and may send them twice. Google Analytics never runs on these pages, nor on the login page on the way back to one, because it would record the secret address. Only special users can create lists; opening it to everyone changes what `/privacy` must say, so ask the owner first. Todos from before lists (`users/{uid}/todos`) are moved into a private list the first time their owner opens `/todo`. Never put the owner's actual todos in the repository.
 
 **Language switch.** Flag buttons in the header set a `locale` cookie (1 year, strictly necessary, mentioned on `/privacy`). Without it the browser language decides, Danish by default.
 
@@ -346,7 +351,7 @@ Every user-visible string goes through `src/lib/i18n`. Never hardcode UI text.
 - Rotate/delete the Gemini API keys that were pasted into chat earlier, at https://aistudio.google.com/apikey (keep only the one stored in Secret Manager, or create a fresh one and re-set the secret).
 - Create a Google Cloud budget alert (Billing → Budgets) so AI/hosting costs cannot surprise them. Watch the prepaid Gemini balance.
 - Add the `www` redirect domain in App Hosting.
-- Provide the values for `ADMIN_UIDS`, `OPERATOR_NAME`, `CONTACT_EMAIL`, `REPO_URL`, `MOBILEPAY_BOX_URL`, and set them in `apphosting.yaml`.
+- Provide the values for `OPERATOR_NAME`, `CONTACT_EMAIL`, `REPO_URL`, `MOBILEPAY_BOX_URL`, and set them in `apphosting.yaml`.
 - Verify the AI comparison and AI shop summary on the live site after the latest secret fix, and confirm GitHub Actions billing is resolved.
 - Restrict the browser API key to the domain; set up the BigQuery billing export for the funding bar (`BILLING_EXPORT_TABLE`).
 

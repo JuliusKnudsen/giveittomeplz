@@ -12,8 +12,16 @@ import type {
   WishList,
   WishUpdate,
 } from "../domain";
-import type { ShoppingEntry, ShoppingList } from "../shopping";
+import type { Feature, SiteAccess } from "../features";
+import type { LinkAccess, ListKind, ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
 import type { Todo } from "../todos";
+
+export interface NewListInput {
+  kind: ListKind;
+  title: string;
+  entries: ShoppingEntry[];
+  link: LinkAccess;
+}
 
 /**
  * The only way the rest of the app talks to storage. Swap the implementation
@@ -68,22 +76,28 @@ export interface Repository {
   /** Null removes the text. */
   setSongText(uid: string, songId: string, lyrics: string | null): Promise<void>;
 
-  /** A user's private todos, in the order they were added. */
-  listTodos(uid: string): Promise<Todo[]>;
+  /** Todos from before todo lists could be shared. Nothing adds to them any more, except the tests. */
   addTodos(uid: string, texts: string[]): Promise<Todo[]>;
-  setTodoDone(uid: string, id: string, done: boolean): Promise<Todo | null>;
-  deleteTodo(uid: string, id: string): Promise<void>;
+  /** Moves them all into a new private todo list, in one step, so nothing is lost or doubled. Does nothing when there are none. */
+  moveTodosToList(uid: string, title: string): Promise<void>;
 
-  /** Shared lists. The id is a secret that gives access, so it is longer than other ids. */
-  createShoppingList(ownerId: string, title: string, entries: ShoppingEntry[]): Promise<ShoppingList>;
+  /** Shared lists. The id is a secret that can give access, so it is longer than other ids. */
+  createShoppingList(ownerId: string, input: NewListInput): Promise<ShoppingList>;
   getShoppingList(id: string): Promise<ShoppingList | null>;
-  /** Lists the user made or joined, latest change first. */
+  /** Lists of both kinds that the user made, joined or was added to, latest change first. */
   listShoppingLists(uid: string): Promise<ShoppingList[]>;
   /** Atomic, so two people never overwrite each other. `change` returns the new entries, or null to refuse. */
   changeShoppingList(id: string, change: (entries: ShoppingEntry[]) => ShoppingEntry[] | null): Promise<ShoppingList | "refused" | null>;
-  renameShoppingList(id: string, title: string): Promise<ShoppingList | null>;
+  updateShoppingList(id: string, patch: { title?: string; link?: LinkAccess }): Promise<ShoppingList | null>;
+  /** Adds a person, changes what they may do, or removes them (null). */
+  setListPerson(id: string, uid: string, person: ListPerson | null): Promise<ShoppingList | null>;
   joinShoppingList(id: string, uid: string): Promise<void>;
   deleteShoppingList(id: string): Promise<void>;
+
+  /** Who the owner made special users, and which of their pages are switched off. */
+  getSiteAccess(): Promise<SiteAccess>;
+  setSpecialUser(uid: string, special: boolean): Promise<void>;
+  setFeature(feature: Feature, on: boolean): Promise<void>;
 
   /** Tips received per month, entered by the site owner. */
   getTips(): Promise<TipsByMonth>;

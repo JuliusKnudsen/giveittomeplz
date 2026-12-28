@@ -10,7 +10,7 @@ import { SONGS } from "@/lib/server/other/songs";
 export async function GET(request: Request) {
   if (!(await maySeeOther(request))) return notFound(request);
   const user = await authenticate(request);
-  const own = user && isSpecialUser(user.uid) ? await sharedTexts(user.uid) : {};
+  const own = user && (await isSpecialUser(user.uid)) ? await sharedTexts(user.uid) : {};
   const songs: Song[] = SONGS.map((song) => (!song.lyrics && own[song.id] ? { ...song, lyrics: own[song.id], own: true } : song));
   const response = json({ songs });
   response.headers.set("cache-control", "no-store");

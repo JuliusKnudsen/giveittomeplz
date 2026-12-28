@@ -1,5 +1,28 @@
 import { z } from "zod";
 
+/**
+ * Shared lists. Shopping lists and todo lists are the same thing with different words and pages, so both live here and are
+ * stored in the same place; `kind` tells them apart.
+ */
+export const LIST_KINDS = ["shopping", "todo"] as const;
+export type ListKind = (typeof LIST_KINDS)[number];
+
+/** The address of a list. It is a secret when the link is open, so it must never reach statistics (see analytics.tsx). */
+export const listPath = (kind: ListKind, id = "") => `${kind === "todo" ? "/todo" : "/indkob"}${id && `/${id}`}`;
+export const isSecretPath = (path: string) => /^\/(todo|indkob)\/./.test(path);
+
+export const LIST_ROLES = ["view", "edit"] as const;
+export type ListRole = (typeof LIST_ROLES)[number];
+/** What the link (and its QR code) gives to whoever has it. "none": only people who were added. */
+export const LINK_ACCESS = ["none", ...LIST_ROLES] as const;
+export type LinkAccess = (typeof LINK_ACCESS)[number];
+
+export interface ListPerson {
+  role: ListRole;
+  /** What the owner knows them as: the name on their profile, or the email the owner typed. Only the owner sees it. */
+  name: string;
+}
+
 /** A line on a shared list: a category (a heading) or an item, which may belong to a category. */
 export interface ShoppingEntry {
   id: string;
@@ -13,9 +36,13 @@ export interface ShoppingEntry {
 
 export interface ShoppingList {
   id: string;
+  kind: ListKind;
   ownerId: string;
   /** Signed-in people who have the list in their overview, the owner included. */
   members: string[];
+  /** People the owner added, by user id. */
+  people: Record<string, ListPerson>;
+  link: LinkAccess;
   title: string;
   entries: ShoppingEntry[];
   /** Goes up by one on every change, so a phone can ask cheaply whether there is anything new. */
@@ -24,12 +51,28 @@ export interface ShoppingList {
   updatedAt: string;
 }
 
-/** What anyone with the link gets. No user ids. */
+/** What anyone with access gets. No user ids. */
 export interface ShoppingView {
+  kind: ListKind;
   title: string;
   entries: ShoppingEntry[];
   version: number;
   isOwner: boolean;
+  canEdit: boolean;
+}
+
+/** For the owner only. */
+export interface ListSharing {
+  link: LinkAccess;
+  people: (ListPerson & { uid: string })[];
+}
+
+/** The best of what the person was given and what the link gives everyone. Null means the list does not exist for them. */
+export function roleOn(list: Pick<ShoppingList, "ownerId" | "people" | "link">, uid: string | undefined): ListRole | null {
+  if (uid !== undefined && uid === list.ownerId) return "edit";
+  const own = uid !== undefined && Object.hasOwn(list.people, uid) ? list.people[uid].role : null;
+  if (own === "edit" || list.link === "edit") return "edit";
+  return own === "view" || list.link === "view" ? "view" : null;
 }
 
 export interface ShoppingSummary {
@@ -40,10 +83,11 @@ export interface ShoppingSummary {
 }
 
 export const MAX_SHOPPING_LISTS = 50;
-export const MAX_SHOPPING_ENTRIES = 400;
-export const MAX_SHOPPING_TEXT = 150;
+export const MAX_SHOPPING_ENTRIES = 500;
+export const MAX_SHOPPING_TEXT = 300;
 export const MAX_SHOPPING_TITLE = 80;
 export const MAX_ADD_AT_ONCE = 50;
+export const MAX_LIST_PEOPLE = 50;
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{8,40}$/);
 const text = z.string().trim().min(1).max(MAX_SHOPPING_TEXT);

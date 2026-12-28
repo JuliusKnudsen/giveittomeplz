@@ -11,8 +11,9 @@ import {
   type WishList,
   type WishUpdate,
 } from "../domain";
-import type { ShoppingEntry, ShoppingList } from "../shopping";
+import type { ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
 import type { Todo } from "../todos";
+import type { NewListInput } from "./types";
 
 /** `position` keeps todos that were added together in the order they were written. */
 export type TodoDoc = Omit<Todo, "id"> & { position: number };
@@ -26,16 +27,40 @@ export const toTodo = (id: string, { text, createdAt, doneAt }: TodoDoc): Todo =
 
 export type ShoppingDoc = Omit<ShoppingList, "id">;
 
-export function newShoppingDoc(ownerId: string, title: string, entries: ShoppingEntry[], timestamp: string): ShoppingDoc {
-  return { ownerId, members: [ownerId], title, entries, version: 1, createdAt: timestamp, updatedAt: timestamp };
+export function newShoppingDoc(ownerId: string, input: NewListInput, timestamp: string): ShoppingDoc {
+  return { ...input, ownerId, members: [ownerId], people: {}, version: 1, createdAt: timestamp, updatedAt: timestamp };
+}
+
+/** Lists from before kinds and sharing with people were all shopping lists that everyone with the link could edit. */
+export function withShoppingDefaults(data: Omit<ShoppingDoc, "kind" | "people" | "link"> & Partial<ShoppingDoc>): ShoppingDoc {
+  return { ...data, kind: data.kind ?? "shopping", people: data.people ?? {}, link: data.link ?? "edit" };
+}
+
+/** Todos from before lists, as entries of a list. `position` gives their order. */
+export function todosAsList(todos: [id: string, doc: TodoDoc][], title: string): NewListInput {
+  const entries = todos
+    .sort(([, a], [, b]) => a.position - b.position)
+    .map(([id, { text, doneAt }]): ShoppingEntry => ({ id, kind: "item", text, categoryId: null, doneAt }));
+  return { kind: "todo", title, entries, link: "none" };
+}
+
+/** Every change to a list. The version goes up, so open pages notice it, also when it only changes what they may do. */
+export function touched(doc: ShoppingDoc, patch: Partial<ShoppingDoc>, timestamp: string): ShoppingDoc {
+  return { ...doc, ...patch, version: doc.version + 1, updatedAt: timestamp };
 }
 
 /** The changed document, the same object when nothing changed, or null when `change` refused. */
 export function changedShoppingDoc(doc: ShoppingDoc, change: (entries: ShoppingEntry[]) => ShoppingEntry[] | null, timestamp: string): ShoppingDoc | null {
   const entries = change(doc.entries);
   if (!entries) return null;
-  if (JSON.stringify(entries) === JSON.stringify(doc.entries)) return doc;
-  return { ...doc, entries, version: doc.version + 1, updatedAt: timestamp };
+  return JSON.stringify(entries) === JSON.stringify(doc.entries) ? doc : touched(doc, { entries }, timestamp);
+}
+
+/** Someone who is removed also loses the list from their overview. */
+export function withPerson(doc: ShoppingDoc, uid: string, person: ListPerson | null, timestamp: string): ShoppingDoc {
+  const others = Object.fromEntries(Object.entries(doc.people).filter(([member]) => member !== uid));
+  const members = doc.members.filter((member) => member !== uid);
+  return touched(doc, person ? { people: { ...others, [uid]: person }, members: [...members, uid] } : { people: others, members }, timestamp);
 }
 
 /** The part of a wish that is stored (id and listId come from the document path). */

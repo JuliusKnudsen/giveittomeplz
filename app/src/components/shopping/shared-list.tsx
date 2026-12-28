@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -7,19 +8,21 @@ import { useOtherAccess } from "@/components/other/use-other-access";
 import { apiErrorMessage } from "@/components/price-tools";
 import { api } from "@/lib/api-client";
 import { useT } from "@/lib/i18n/client";
-import { groupShopping, MAX_ADD_AT_ONCE, MAX_SHOPPING_TEXT, MAX_SHOPPING_TITLE, type ShoppingEntry } from "@/lib/shopping";
+import { groupShopping, listPath, MAX_ADD_AT_ONCE, MAX_SHOPPING_TEXT, MAX_SHOPPING_TITLE, type ShoppingEntry } from "@/lib/shopping";
 import { parseTodos } from "@/lib/todos";
 import { openPage } from "./open-page";
 import { ShareList } from "./share-list";
 import { useSharedList } from "./use-shared-list";
+import { useListWords } from "./words";
 
 const newEntryId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 export function SharedList({ id }: { id: string }) {
   const { t } = useT();
-  const { getToken } = useAuth();
-  const { special } = useOtherAccess();
+  const { user, getToken } = useAuth();
+  const pages = useOtherAccess();
   const { list, missing, offline, waiting, error, setError, act, refresh } = useSharedList(id);
+  const word = useListWords(list?.kind ?? "shopping");
   const [kind, setKind] = useState<"item" | "category">("item");
   const [categoryId, setCategoryId] = useState("");
   const [draft, setDraft] = useState("");
@@ -31,9 +34,23 @@ export function SharedList({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
 
-  if (missing) return <p className="card text-center text-stone-700">{t("shopping.gone")}</p>;
+  if (missing) {
+    return (
+      <div className="card space-y-3 text-center text-stone-700">
+        <p>{t("shopping.gone")}</p>
+        {!user && (
+          <p>
+            <Link href={`/login?next=${encodeURIComponent(window.location.pathname)}`} className="underline underline-offset-2">
+              {t("shopping.signIn")}
+            </Link>
+          </p>
+        )}
+      </div>
+    );
+  }
   if (!list) return <p className="py-12 text-center text-stone-500">{offline ? t("shopping.offline") : t("common.loading")}</p>;
 
+  const { canEdit, kind: listKind } = list;
   const { loose, categories, archive } = groupShopping(list.entries);
   const chosen = categories.some(({ category }) => category.id === categoryId) ? categoryId : "";
   const texts = parseTodos(draft);
@@ -82,7 +99,7 @@ export function SharedList({ id }: { id: string }) {
     setBusy(true);
     try {
       await api(`/api/shopping/${id}`, { method: "DELETE", token: await getToken() });
-      openPage("/indkob");
+      openPage(listPath(listKind));
     } catch (e) {
       setError(apiErrorMessage(t, e));
       setAsking(null);
@@ -96,6 +113,7 @@ export function SharedList({ id }: { id: string }) {
         <EditEntry
           entry={entry}
           categories={categories.map(({ category }) => category)}
+          categoryHint={word("removeCategoryHint")}
           onSave={(text, category) => {
             act({ type: "edit", id: entry.id, text, categoryId: category });
             setEditing(null);
@@ -109,11 +127,11 @@ export function SharedList({ id }: { id: string }) {
       </li>
     ) : (
       <li key={entry.id} className="flex items-center">
-        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-4 text-lg hover:bg-rose-50">
-          <input type="checkbox" className="h-6 w-6 shrink-0 accent-rose-600" checked={false} onChange={() => setDone(entry, true)} />
+        <label className={`flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-lg ${canEdit ? "cursor-pointer hover:bg-rose-50" : ""}`}>
+          <input type="checkbox" className="h-6 w-6 shrink-0 accent-rose-600" checked={false} disabled={!canEdit} onChange={() => setDone(entry, true)} />
           <span className="min-w-0 break-words text-stone-900">{entry.text}</span>
         </label>
-        <EditButton label={t("shopping.editOne", { text: entry.text })} onClick={() => setEditing(entry.id)} />
+        {canEdit && <EditButton label={t("shopping.editOne", { text: entry.text })} onClick={() => setEditing(entry.id)} />}
       </li>
     );
   const box = "divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white";
@@ -121,8 +139,8 @@ export function SharedList({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-20">
       <header className="space-y-2">
-        {special && (
-          <button type="button" className="text-sm text-stone-500 underline hover:text-stone-800" onClick={() => openPage("/indkob")}>
+        {pages[listKind] && (
+          <button type="button" className="text-sm text-stone-500 underline hover:text-stone-800" onClick={() => openPage(listPath(listKind))}>
             {t("shopping.back")}
           </button>
         )}
@@ -159,54 +177,58 @@ export function SharedList({ id }: { id: string }) {
         </p>
       </header>
 
-      {sharing && <ShareList title={list.title} />}
+      {sharing && <ShareList id={id} title={list.title} isOwner={list.isOwner} />}
 
-      <form onSubmit={add} className="card space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label={t("shopping.kind")} className="flex rounded-xl border border-stone-300 p-0.5">
-            {(["item", "category"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={kind === option}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium ${kind === option ? "bg-rose-600 text-white" : "text-stone-700 hover:bg-stone-100"}`}
-                onClick={() => setKind(option)}
-              >
-                {t(`shopping.kind.${option}`)}
-              </button>
-            ))}
-          </div>
-          {kind === "item" && categories.length > 0 && (
-            <select className="input w-auto min-w-0 flex-1" aria-label={t("shopping.category")} value={chosen} onChange={(event) => setCategoryId(event.target.value)}>
-              <option value="">{t("shopping.noCategory")}</option>
-              {categories.map(({ category }) => (
-                <option key={category.id} value={category.id}>
-                  {category.text}
-                </option>
+      {!canEdit && <p className="rounded-xl bg-stone-100 px-4 py-3 text-sm text-stone-700">{t("shopping.readOnly")}</p>}
+
+      {canEdit && (
+        <form onSubmit={add} className="card space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label={t("shopping.kind")} className="flex rounded-xl border border-stone-300 p-0.5">
+              {(["item", "category"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={kind === option}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${kind === option ? "bg-rose-600 text-white" : "text-stone-700 hover:bg-stone-100"}`}
+                  onClick={() => setKind(option)}
+                >
+                  {option === "item" ? word("kind.item") : t("shopping.kind.category")}
+                </button>
               ))}
-            </select>
-          )}
-        </div>
-        <div className="flex items-start gap-2">
-          <textarea
-            ref={input}
-            className="input min-h-11 text-base"
-            aria-label={kind === "item" ? t("shopping.addItem") : t("shopping.addCategory")}
-            placeholder={kind === "item" ? t("shopping.addItem") : t("shopping.addCategory")}
-            rows={Math.min(10, Math.max(1, draft.split("\n").length))}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              if (texts.length > 0) event.currentTarget.form?.requestSubmit();
-            }}
-          />
-          <button type="submit" className="btn-primary h-11 shrink-0" disabled={texts.length === 0}>
-            {texts.length > 1 ? t("shopping.addMany", { count: texts.length }) : t("shopping.add")}
-          </button>
-        </div>
-      </form>
+            </div>
+            {kind === "item" && categories.length > 0 && (
+              <select className="input w-auto min-w-0 flex-1" aria-label={t("shopping.category")} value={chosen} onChange={(event) => setCategoryId(event.target.value)}>
+                <option value="">{t("shopping.noCategory")}</option>
+                {categories.map(({ category }) => (
+                  <option key={category.id} value={category.id}>
+                    {category.text}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div className="flex items-start gap-2">
+            <textarea
+              ref={input}
+              className="input min-h-11 text-base"
+              aria-label={kind === "item" ? word("addItem") : t("shopping.addCategory")}
+              placeholder={kind === "item" ? word("addItem") : t("shopping.addCategory")}
+              rows={Math.min(10, Math.max(1, draft.split("\n").length))}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (texts.length > 0) event.currentTarget.form?.requestSubmit();
+              }}
+            />
+            <button type="submit" className="btn-primary h-11 shrink-0" disabled={texts.length === 0}>
+              {texts.length > 1 ? t("shopping.addMany", { count: texts.length }) : t("shopping.add")}
+            </button>
+          </div>
+        </form>
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-red-700">
@@ -222,6 +244,7 @@ export function SharedList({ id }: { id: string }) {
               <EditEntry
                 entry={category}
                 categories={[]}
+                categoryHint={word("removeCategoryHint")}
                 onSave={(text) => {
                   act({ type: "edit", id: category.id, text, categoryId: null });
                   setEditing(null);
@@ -236,33 +259,41 @@ export function SharedList({ id }: { id: string }) {
           ) : (
             <div className="flex items-center gap-1 pl-1">
               <h2 className="min-w-0 flex-1 font-semibold break-words text-stone-700">{category.text}</h2>
-              <button type="button" className="btn-ghost px-3 text-lg leading-none" aria-label={t("shopping.addTo", { category: category.text })} onClick={() => addTo(category.id)}>
-                +
-              </button>
-              <EditButton label={t("shopping.editOne", { text: category.text })} onClick={() => setEditing(category.id)} />
+              {canEdit && (
+                <>
+                  <button type="button" className="btn-ghost px-3 text-lg leading-none" aria-label={word("addTo", { category: category.text })} onClick={() => addTo(category.id)}>
+                    +
+                  </button>
+                  <EditButton label={t("shopping.editOne", { text: category.text })} onClick={() => setEditing(category.id)} />
+                </>
+              )}
             </div>
           )}
           {items.length > 0 && <ul className={box}>{items.map(row)}</ul>}
         </section>
       ))}
-      {loose.length === 0 && categories.every(({ items }) => items.length === 0) && <p className="text-stone-500">{t("shopping.empty")}</p>}
+      {loose.length === 0 && categories.every(({ items }) => items.length === 0) && <p className="text-stone-500">{word("empty")}</p>}
 
       {archive.length > 0 && (
         <details className="space-y-2">
-          <summary className="cursor-pointer font-semibold text-stone-700">{t("shopping.archive", { count: archive.length })}</summary>
+          <summary className="cursor-pointer font-semibold text-stone-700">{word("archive", { count: archive.length })}</summary>
           <ul className={box}>
             {archive.map((entry) => (
               <li key={entry.id} className="flex items-center gap-2 py-1.5 pr-2 pl-4">
                 <span className="min-w-0 flex-1 break-words text-stone-500 line-through">{entry.text}</span>
-                <button type="button" className="btn-ghost shrink-0 px-3" aria-label={t("shopping.putBackOne", { text: entry.text })} onClick={() => setDone(entry, false)}>
-                  {t("shopping.putBack")}
-                </button>
+                {canEdit && (
+                  <button type="button" className="btn-ghost shrink-0 px-3" aria-label={t("shopping.putBackOne", { text: entry.text })} onClick={() => setDone(entry, false)}>
+                    {t("shopping.putBack")}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
-          <button type="button" className="btn-secondary" onClick={() => setAsking("clear")}>
-            {t("shopping.clear")}
-          </button>
+          {canEdit && (
+            <button type="button" className="btn-secondary" onClick={() => setAsking("clear")}>
+              {t("shopping.clear")}
+            </button>
+          )}
         </details>
       )}
 
@@ -272,7 +303,7 @@ export function SharedList({ id }: { id: string }) {
         </button>
       )}
 
-      {undoable && (
+      {canEdit && undoable && (
         <div className="fixed inset-x-4 bottom-4 z-20 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-stone-900 py-2 pr-2 pl-4 text-white shadow-lg">
           <span className="min-w-0 flex-1 truncate">✓ {undoable.text}</span>
           <button type="button" className="btn bg-white text-stone-900 hover:bg-stone-100" onClick={() => setDone(undoable, false)}>
@@ -297,7 +328,7 @@ export function SharedList({ id }: { id: string }) {
           setAsking(null);
         }}
       >
-        <p>{asking === "delete" ? t("shopping.deleteBody") : t("shopping.clearBody", { count: archive.length })}</p>
+        <p>{asking === "delete" ? t("shopping.deleteBody") : word("clearBody", { count: archive.length })}</p>
       </ConfirmDialog>
     </div>
   );
@@ -316,12 +347,14 @@ function EditButton({ label, onClick }: { label: string; onClick: () => void }) 
 function EditEntry({
   entry,
   categories,
+  categoryHint,
   onSave,
   onRemove,
   onCancel,
 }: {
   entry: ShoppingEntry;
   categories: ShoppingEntry[];
+  categoryHint: string;
   onSave: (text: string, categoryId: string | null) => void;
   onRemove: () => void;
   onCancel: () => void;
@@ -359,7 +392,7 @@ function EditEntry({
           {t("shopping.remove")}
         </button>
       </div>
-      {entry.kind === "category" && <p className="text-xs text-stone-500">{t("shopping.removeCategoryHint")}</p>}
+      {entry.kind === "category" && <p className="text-xs text-stone-500">{categoryHint}</p>}
     </form>
   );
 }

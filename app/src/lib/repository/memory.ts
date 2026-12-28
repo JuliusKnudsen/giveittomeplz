@@ -29,13 +29,17 @@ import {
   newShoppingDoc,
   newTodoDocs,
   type ShoppingDoc,
+  todosAsList,
+  touched,
+  withPerson,
   toTodo,
   type ProfileDoc,
   type TodoDoc,
 } from "./shared";
-import type { ShoppingEntry, ShoppingList } from "../shopping";
+import type { Feature, SiteAccess } from "../features";
+import type { LinkAccess, ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
 import type { Todo } from "../todos";
-import type { Repository } from "./types";
+import type { NewListInput, Repository } from "./types";
 
 const now = () => new Date().toISOString();
 
@@ -45,6 +49,8 @@ export class MemoryRepository implements Repository {
   private wishes = new Map<string, Map<string, Wish>>();
   private profiles = new Map<string, ProfileDoc>();
   private tips: TipsByMonth = {};
+  private special = new Set<string>();
+  private switches: SiteAccess["switches"] = {};
   private songTexts = new Map<string, Map<string, string>>();
   private shopping = new Map<string, ShoppingDoc>();
   private todos = new Map<string, Map<string, TodoDoc>>();
@@ -224,10 +230,6 @@ export class MemoryRepository implements Repository {
     this.songTexts.set(uid, texts);
   }
 
-  async listTodos(uid: string): Promise<Todo[]> {
-    return [...(this.todos.get(uid) ?? [])].sort(([, a], [, b]) => a.position - b.position).map(([id, doc]) => toTodo(id, doc));
-  }
-
   async addTodos(uid: string, texts: string[]): Promise<Todo[]> {
     const todos = this.todos.get(uid) ?? new Map<string, TodoDoc>();
     this.todos.set(uid, todos);
@@ -238,20 +240,16 @@ export class MemoryRepository implements Repository {
     });
   }
 
-  async setTodoDone(uid: string, id: string, done: boolean): Promise<Todo | null> {
-    const doc = this.todos.get(uid)?.get(id);
-    if (!doc) return null;
-    doc.doneAt = done ? now() : null;
-    return toTodo(id, doc);
+  async moveTodosToList(uid: string, title: string): Promise<void> {
+    const todos = this.todos.get(uid);
+    if (!todos?.size) return;
+    this.todos.delete(uid);
+    await this.createShoppingList(uid, todosAsList([...todos], title));
   }
 
-  async deleteTodo(uid: string, id: string): Promise<void> {
-    this.todos.get(uid)?.delete(id);
-  }
-
-  async createShoppingList(ownerId: string, title: string, entries: ShoppingEntry[]): Promise<ShoppingList> {
+  async createShoppingList(ownerId: string, input: NewListInput): Promise<ShoppingList> {
     const id = newSecret();
-    const doc = newShoppingDoc(ownerId, title, entries, now());
+    const doc = newShoppingDoc(ownerId, input, now());
     this.shopping.set(id, doc);
     return { id, ...doc };
   }
@@ -277,10 +275,18 @@ export class MemoryRepository implements Repository {
     return { id, ...next };
   }
 
-  async renameShoppingList(id: string, title: string): Promise<ShoppingList | null> {
+  async updateShoppingList(id: string, patch: { title?: string; link?: LinkAccess }): Promise<ShoppingList | null> {
+    return this.replaceList(id, (doc) => touched(doc, patch, now()));
+  }
+
+  async setListPerson(id: string, uid: string, person: ListPerson | null): Promise<ShoppingList | null> {
+    return this.replaceList(id, (doc) => withPerson(doc, uid, person, now()));
+  }
+
+  private replaceList(id: string, change: (doc: ShoppingDoc) => ShoppingDoc): ShoppingList | null {
     const doc = this.shopping.get(id);
     if (!doc) return null;
-    const next = { ...doc, title, version: doc.version + 1, updatedAt: now() };
+    const next = change(doc);
     this.shopping.set(id, next);
     return { id, ...next };
   }
@@ -292,6 +298,19 @@ export class MemoryRepository implements Repository {
 
   async deleteShoppingList(id: string): Promise<void> {
     this.shopping.delete(id);
+  }
+
+  async getSiteAccess(): Promise<SiteAccess> {
+    return { special: [...this.special], switches: { ...this.switches } };
+  }
+
+  async setSpecialUser(uid: string, special: boolean): Promise<void> {
+    if (special) this.special.add(uid);
+    else this.special.delete(uid);
+  }
+
+  async setFeature(feature: Feature, on: boolean): Promise<void> {
+    this.switches[feature] = on;
   }
 
   async getTips(): Promise<TipsByMonth> {

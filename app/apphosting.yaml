@@ -69,16 +69,17 @@ env:
   # - variable: BILLING_EXPORT_TABLE
   #   value: project.dataset.gcp_billing_export_v1_XXXXXX
   # Who can see the personal "Andet" section (/andet). "everyone" = visible to all (but never in search engines),
-  # "special" = locked: only the people in SPECIAL_UIDS (and ADMIN_UIDS). The id is at the bottom of /account.
+  # "special" = locked: only special users, see below. A person's id is at the bottom of /account.
   - variable: OTHER_VISIBILITY
     value: special
     availability: [RUNTIME]
-  # Comma-separated Firebase user ids. Gives access to "Andet" only, no admin rights.
-  - variable: SPECIAL_UIDS
+  # The site's owner (Firebase user id): sees /admin and /admin/funding, and is always a special user.
+  - variable: ADMIN_UIDS
     value: Qo8ODpcUMVTj81kynp8Jj83w9yH2
     availability: [RUNTIME]
-  # - variable: ADMIN_UIDS
-  #   value: your-firebase-uid
+  # Special users are chosen at /admin. People listed here (comma-separated ids) are special users too, and cannot be removed there.
+  # - variable: SPECIAL_UIDS
+  #   value: uid1,uid2
   # - variable: MOBILEPAY_BOX_URL
   #   value: https://qr.mobilepay.dk/box/.../share
   # - variable: REPO_URL

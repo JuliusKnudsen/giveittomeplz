@@ -13,7 +13,7 @@ export function problem(status: number, code: string, message: string): Response
 export const unauthorized = (request: Request) => problem(401, "unauthorized", translatorFor(request).t("api.unauthorized"));
 export const notFound = (request: Request) => problem(404, "not_found", translatorFor(request).t("api.notFound"));
 
-const MAX_BODY_BYTES = 16 * 1024;
+const MAX_BODY_BYTES = 32 * 1024;
 
 /** Reads and validates a JSON body. Returns a Response on failure so callers can return it directly. */
 export async function parseBody<T extends z.ZodType>(

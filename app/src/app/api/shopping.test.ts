@@ -84,7 +84,7 @@ describe("shared shopping lists", () => {
     for (const action of [{ type: "add", entries: [] }, { type: "nope" }, { type: "done", id: "../x", done: true }]) {
       expect((await act(id, action as ShoppingAction)).status).toBe(400);
     }
-    for (let n = 0; n < 8; n++) {
+    for (let n = 0; n < 10; n++) {
       await act(id, { type: "add", entries: Array.from({ length: 50 }, (_, i) => ({ id: `full-${n}-${i}-x`, kind: "item", text: "x", categoryId: null })) });
     }
     expect((await act(id, item("onetoomany"))).status).toBe(409);

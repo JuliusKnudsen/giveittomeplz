@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hashSecret } from "../ids";
 import { MemoryRepository } from "./memory";
+import { withShoppingDefaults } from "./shared";
 import type { Repository } from "./types";
 
 const listInput = { title: "Birthday", description: "", occasionDate: null, visibility: "unlisted" as const };
@@ -225,7 +226,7 @@ function repositoryContract(name: string, create: () => Promise<Repository> | Re
 
     it("shares shopping lists without losing changes made at the same time", async () => {
       const [owner, friend] = [`shop-${Math.random()}`, `shop-${Math.random()}`];
-      const { id, version } = await repo.createShoppingList(owner, "Uge 1", []);
+      const { id, version } = await repo.createShoppingList(owner, { kind: "shopping", title: "Uge 1", entries: [], link: "edit" });
       const entry = (n: number) => ({ id: `entry-${n}`, kind: "item" as const, text: `${n}`, categoryId: null, doneAt: null });
       await Promise.all([1, 2, 3, 4].map((n) => repo.changeShoppingList(id, (entries) => [...entries, entry(n)])));
       const list = await repo.getShoppingList(id);
@@ -235,24 +236,47 @@ function repositoryContract(name: string, create: () => Promise<Repository> | Re
       expect(await repo.changeShoppingList(id, () => null)).toBe("refused");
       expect(await repo.listShoppingLists(friend)).toEqual([]);
       await repo.joinShoppingList(id, friend);
-      expect((await repo.renameShoppingList(id, "Uge 2"))?.version).toBe(version + 5);
+      expect((await repo.updateShoppingList(id, { title: "Uge 2" }))?.version).toBe(version + 5);
       expect(await repo.listShoppingLists(friend)).toMatchObject([{ id, title: "Uge 2", ownerId: owner }]);
       await repo.deleteShoppingList(id);
       expect(await repo.getShoppingList(id)).toBeNull();
       expect(await repo.changeShoppingList(id, (entries) => entries)).toBeNull();
     });
 
-    it("keeps private todos in order, per user, and can undo a finished one", async () => {
+    it("adds people to a list, changes what they may do and removes them", async () => {
+      const [owner, friend] = [`shop-${Math.random()}`, `shop-${Math.random()}`.replace(".", "-")];
+      const { id, version } = await repo.createShoppingList(owner, { kind: "todo", title: "Hus", entries: [], link: "none" });
+      await repo.setListPerson(id, friend, { role: "view", name: "Ven" });
+      await repo.setListPerson(id, friend, { role: "edit", name: "Ven" });
+      expect(await repo.listShoppingLists(friend)).toMatchObject([{ id, kind: "todo", link: "none", people: { [friend]: { role: "edit", name: "Ven" } } }]);
+      await repo.setListPerson(id, friend, null);
+      expect(await repo.listShoppingLists(friend)).toEqual([]);
+      expect(await repo.updateShoppingList(id, { link: "view" })).toMatchObject({ link: "view", title: "Hus", people: {}, members: [owner], version: version + 4 });
+      expect(await repo.setListPerson("no-such-list", friend, null)).toBeNull();
+    });
+
+    it("moves old todos into one private list, in order, exactly once", async () => {
       const [mine, theirs] = [`doer-${Math.random()}`, `doer-${Math.random()}`];
       const texts = ["a", "b", "c", "d"];
-      const added = await repo.addTodos(mine, texts);
-      expect((await repo.listTodos(mine)).map((todo) => todo.text)).toEqual(texts);
-      expect(await repo.listTodos(theirs)).toEqual([]);
-      expect((await repo.setTodoDone(mine, added[1].id, true))?.doneAt).toEqual(expect.any(String));
-      expect(await repo.setTodoDone(theirs, added[1].id, true)).toBeNull();
-      await repo.setTodoDone(mine, added[1].id, false);
-      await repo.deleteTodo(mine, added[0].id);
-      expect(await repo.listTodos(mine)).toEqual(added.slice(1));
+      await repo.addTodos(mine, texts);
+      await Promise.all([1, 2, 3].map(() => repo.moveTodosToList(mine, "Min liste")));
+      await repo.moveTodosToList(theirs, "Tom");
+      const lists = await repo.listShoppingLists(mine);
+      expect(lists).toMatchObject([{ kind: "todo", title: "Min liste", link: "none", ownerId: mine }]);
+      expect(lists[0].entries.map((entry) => entry.text)).toEqual(texts);
+      expect(await repo.listShoppingLists(theirs)).toEqual([]);
+    });
+
+    it("remembers special users and switches", async () => {
+      const uid = `special-${Math.random()}`;
+      await repo.setSpecialUser(uid, true);
+      await repo.setFeature("todo", false);
+      await repo.setFeature("songs", true);
+      expect((await repo.getSiteAccess()).special).toContain(uid);
+      expect((await repo.getSiteAccess()).switches).toMatchObject({ todo: false, songs: true });
+      await repo.setSpecialUser(uid, false);
+      expect((await repo.getSiteAccess()).special).not.toContain(uid);
+      expect((await repo.getSiteAccess()).switches).toMatchObject({ todo: false });
     });
 
     it("skips saved lists that were deleted or made private, newest first", async () => {
@@ -301,3 +325,9 @@ if (process.env.FIRESTORE_EMULATOR_HOST) {
     return new FirestoreRepository(adminFirestore());
   });
 }
+
+it("treats lists from before sharing with people as shopping lists that the link can edit", () => {
+  const old = { ownerId: "a", members: ["a"], title: "Uge 1", entries: [], version: 3, createdAt: "", updatedAt: "" };
+  expect(withShoppingDefaults(old)).toEqual({ ...old, kind: "shopping", people: {}, link: "edit" });
+  expect(withShoppingDefaults({ ...old, kind: "todo", link: "none" })).toMatchObject({ kind: "todo", link: "none" });
+});

@@ -89,6 +89,9 @@ export default async function PrivacyPage() {
             <strong>{t("privacy.owner.lists.label")}</strong> {t("privacy.owner.lists.body")}
           </li>
           <li>
+            <strong>{t("privacy.owner.shared.label")}</strong> {t("privacy.owner.shared.body")}
+          </li>
+          <li>
             <strong>{t("privacy.owner.profile.label")}</strong> {t("privacy.owner.profile.body")}
           </li>
         </ul>

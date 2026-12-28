@@ -1,4 +1,5 @@
-﻿import { api } from "./api";
+﻿import { admin } from "./admin";
+import { api } from "./api";
 import { auth } from "./auth";
 import { common } from "./common";
 import { home } from "./home";
@@ -14,7 +15,7 @@ import { trust } from "./trust";
 import { visitor } from "./visitor";
 import type { Locale } from "../config";
 
-export const areas = { common, home, auth, lists, visitor, trust, people, support, privacy, api, saved, other, todo, shopping };
+export const areas = { common, home, auth, lists, visitor, trust, people, support, privacy, api, saved, other, todo, shopping, admin };
 
 type Areas = typeof areas;
 export type MessageKey = {

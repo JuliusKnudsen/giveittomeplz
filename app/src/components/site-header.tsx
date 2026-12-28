@@ -31,15 +31,20 @@ export function SiteHeader() {
                   {t("other.menu")}
                 </Link>
               )}
-              {access.special && (
-                <>
-                  <Link href="/indkob" className="btn-ghost px-3">
-                    {t("shopping.title")}
-                  </Link>
-                  <Link href="/todo" className="btn-ghost px-3 whitespace-nowrap">
-                    {t("todo.title")}
-                  </Link>
-                </>
+              {access.shopping && (
+                <Link href="/indkob" className="btn-ghost px-3">
+                  {t("shopping.title")}
+                </Link>
+              )}
+              {access.todo && (
+                <Link href="/todo" className="btn-ghost px-3 whitespace-nowrap">
+                  {t("todo.title")}
+                </Link>
+              )}
+              {access.admin && (
+                <Link href="/admin" className="btn-ghost px-3">
+                  {t("admin.menu")}
+                </Link>
               )}
               <Link href="/account" className="btn-ghost px-3">
                 {t("common.header.account")}

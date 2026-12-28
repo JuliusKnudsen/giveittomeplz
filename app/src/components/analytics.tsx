@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { isSecretPath } from "@/lib/shopping";
 import { analyticsCookieNames, cookieDomains } from "@/lib/consent";
 import { useConsent } from "@/lib/consent-store";
 import { analyticsConfigured, clientApp } from "@/lib/firebase-client";
@@ -12,7 +13,7 @@ type AnalyticsInstance = ReturnType<AnalyticsModule["getAnalytics"]>;
 let instance: AnalyticsInstance | null = null;
 
 /**
- * The address of a shared shopping list is the key to it, and Google Analytics records addresses. So nothing is measured in a
+ * The address of a shared shopping or todo list can be the key to it, and Google Analytics records addresses. So nothing is measured in a
  * page load that has shown one. Links to and from these lists load the page afresh, which resets this.
  */
 let secretAddressSeen = false;
@@ -32,12 +33,13 @@ function deleteAnalyticsCookies() {
  */
 export function Analytics() {
   const { ready, consent } = useConsent();
-  const secretAddress = usePathname().startsWith("/indkob/");
+  const secretAddress = isSecretPath(usePathname());
   const allowed = ready && consent?.analytics === true;
 
   useEffect(() => {
     if (!analyticsConfigured || !ready) return;
-    if (secretAddress) secretAddressSeen = true;
+    // The login page carries the address of the page to go back to.
+    if (secretAddress || isSecretPath(new URLSearchParams(window.location.search).get("next") ?? "")) secretAddressSeen = true;
     let cancelled = false;
 
     (async () => {

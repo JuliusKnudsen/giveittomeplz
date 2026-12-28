@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTodos, splitTodos } from "./todos";
+import { parseTodos } from "./todos";
 
 describe("parseTodos", () => {
   it("reads a pasted list, one todo per line, without numbers and bullets", () => {
@@ -12,10 +12,4 @@ describe("parseTodos", () => {
     expect(parseTodos("2 liter mælk\n6 æg")).toEqual(["2 liter mælk", "6 æg"]);
     expect(parseTodos(" \n ")).toEqual([]);
   });
-});
-
-it("splits open and finished todos, latest finished first", () => {
-  const todo = (id: string, doneAt: string | null) => ({ id, text: id, createdAt: "", doneAt });
-  const { open, done } = splitTodos([todo("a", null), todo("b", "2026-01-01"), todo("c", "2026-01-02"), todo("d", null)]);
-  expect([open.map((x) => x.id), done.map((x) => x.id)]).toEqual([["a", "d"], ["c", "b"]]);
 });

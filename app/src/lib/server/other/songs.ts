@@ -569,6 +569,14 @@ de har hjemme i Trampeland.
 (Fortsæt med Pegeland, Hinkeland, Klappeland, Hoppeland, Nikkeland og Kysseland.)`,
   },
   {
+    id: "jeg-har-fanget-mig-en-myg",
+    title: "Jeg har fanget mig en myg",
+    words: "Astrid Kjærgaard",
+    music: "ungarsk folkemelodi",
+    themes: ["animals"],
+    link: "https://desmaa.dk/sange/jeg-har-fanget-mig-en-myg/",
+  },
+  {
     id: "jeg-ved-en-laerkerede",
     title: "Jeg ved en lærkerede",
     words: "Harald Bergstedt",
@@ -637,6 +645,15 @@ sluttes altid høsten med et gilde og en dans. :)`,
 sover du, sover du?
 Hører du ej klokken, hører du ej klokken?
 Bim, bam, bum, bim, bam, bum!`,
+  },
+  {
+    // A later verse to the tune of Mester Jakob. Nobody knows who wrote it, so the text is not shown here.
+    id: "mester-jakob-myggen-svaermer",
+    title: "Mester Jakob: Myggen sværmer",
+    words: null,
+    music: "fransk folkemelodi",
+    themes: ["animals", "play"],
+    link: "https://da.wikipedia.org/wiki/Mester_Jakob",
   },
   {
     id: "nu-er-det-jul-igen",

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { RequireAuth } from "@/components/require-auth";
-import { TodoList } from "@/components/todo-list";
+import { ListOverview } from "@/components/shopping/list-overview";
 
 export const metadata: Metadata = { title: "Todo list", robots: { index: false, follow: false } };
 
 export default function TodoPage() {
   return (
     <RequireAuth>
-      <TodoList />
+      <ListOverview kind="todo" />
     </RequireAuth>
   );
 }

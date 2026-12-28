@@ -3,6 +3,7 @@ import { MAX_SONG_TEXT } from "@/lib/songs";
 import { isSpecialUser } from "@/lib/server/admin";
 import { authenticate } from "@/lib/server/auth";
 import { json, notFound, parseBody } from "@/lib/server/http";
+import { maySeeOther } from "@/lib/server/other/access";
 import { saveSharedText } from "@/lib/server/other/song-texts";
 import { SONGS } from "@/lib/server/other/songs";
 import { limited } from "@/lib/server/rate-limit";
@@ -18,7 +19,7 @@ const bodySchema = z.object({
 /** Saves a song's text for all special users. Nobody else can read it, also when the section is open to all. */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await authenticate(request);
-  if (!user || !isSpecialUser(user.uid)) return notFound(request);
+  if (!user || !(await isSpecialUser(user.uid)) || !(await maySeeOther(request))) return notFound(request);
   const blocked = limited(request, "song-text", 60, 60_000, user.uid);
   if (blocked) return blocked;
   const { id } = await params;

@@ -35,7 +35,7 @@ describe("the song collection", () => {
     for (const song of SONGS) {
       expect(song.id).toMatch(/^[a-z0-9-]+$/);
       expect(song.themes.length).toBeGreaterThan(0);
-      expect(song.link).toMatch(/^https:\/\/da\.(wikipedia|wikisource)\.org\/wiki\//);
+      expect(song.link).toMatch(/^https:\/\/(da\.(wikipedia|wikisource)\.org\/wiki|desmaa\.dk\/sange)\//);
     }
     for (const theme of SONG_THEMES) expect(SONGS.some((song) => song.themes.includes(theme)), theme).toBe(true);
   });
@@ -128,7 +128,7 @@ describe("who may see the section", () => {
 
   it("is everyone when OTHER_VISIBILITY=everyone", async () => {
     process.env.OTHER_VISIBILITY = "everyone";
-    expect(await (await otherRoute.GET(as())).json()).toEqual({ ownerOnly: false, special: false });
+    expect(await (await otherRoute.GET(as())).json()).toEqual({ songs: false, shopping: false, todo: false, admin: false });
     const response = await songsRoute.GET(as());
     expect(response.status).toBe(200);
     expect((await response.json()).songs).toHaveLength(SONGS.length);

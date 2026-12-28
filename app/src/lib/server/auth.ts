@@ -13,6 +13,10 @@ export function devAuthEnabled(): boolean {
   return process.env.AUTH_MODE === "dev" && process.env.NODE_ENV !== "production";
 }
 
+/** Everyone who has used the dev login since the server started, so the owner's page has people to find. */
+const devStore = globalThis as unknown as { __devUsers?: Set<string> };
+export const devUsers = () => (devStore.__devUsers ??= new Set<string>());
+
 /** Resolves the signed-in creator from an `Authorization: Bearer <Firebase ID token>` header. */
 export async function authenticate(request: Request): Promise<AuthUser | null> {
   const header = request.headers.get("authorization");
@@ -23,6 +27,7 @@ export async function authenticate(request: Request): Promise<AuthUser | null> {
   if (token.startsWith(DEV_TOKEN_PREFIX)) {
     const name = token.slice(DEV_TOKEN_PREFIX.length);
     if (!devAuthEnabled() || !DEV_UID_PATTERN.test(name)) return null;
+    devUsers().add(`dev-${name}`);
     return { uid: `dev-${name}` };
   }
 

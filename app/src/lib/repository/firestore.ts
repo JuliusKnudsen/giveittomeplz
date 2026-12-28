@@ -32,14 +32,19 @@ import {
   newShoppingDoc,
   newTodoDocs,
   type ShoppingDoc,
+  todosAsList,
+  touched,
+  withPerson,
+  withShoppingDefaults,
   toTodo,
   type ProfileDoc,
   type TodoDoc,
   type WishFields,
 } from "./shared";
-import type { ShoppingEntry, ShoppingList } from "../shopping";
+import type { Feature, SiteAccess } from "../features";
+import type { LinkAccess, ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
 import type { Todo } from "../todos";
-import type { Repository } from "./types";
+import type { NewListInput, Repository } from "./types";
 
 const now = () => new Date().toISOString();
 
@@ -51,8 +56,9 @@ type ListDoc = Omit<WishList, "id">;
  *   profiles/{uid}            (only people who opted in to being found)
  *   users/{uid}/savedLists/{listId}   ({ listId, savedAt }, lists this user bookmarked)
  *   users/{uid}/songTexts/{songId}    ({ lyrics, updatedAt }, song texts in "Andet"; uid "_special" = shared by special users)
- *   users/{uid}/todos/{todoId}        ({ text, createdAt, doneAt, position }, private to that user)
- *   shoppingLists/{secretId}          (a shared list with all its entries in one document, so checking for news is one read)
+ *   users/{uid}/todos/{todoId}        (old private todos, moved into a list when their owner opens /todo)
+ *   shoppingLists/{secretId}          (a shared shopping or todo list with all its entries in one document, so checking for news is one read)
+ *   config/access             ({ special: { uid: true }, switches: { feature: boolean } }, chosen by the owner at /admin)
  *   config/funding            ({ tips: { "YYYY-MM": amount } })
  */
 export class FirestoreRepository implements Repository {
@@ -84,6 +90,10 @@ export class FirestoreRepository implements Repository {
 
   private shopping(id: string) {
     return this.db.collection("shoppingLists").doc(id);
+  }
+
+  private siteAccess() {
+    return this.db.collection("config").doc("access");
   }
 
   private todos(uid: string) {
@@ -356,11 +366,6 @@ export class FirestoreRepository implements Repository {
     else await ref.set({ lyrics, updatedAt: now() });
   }
 
-  async listTodos(uid: string): Promise<Todo[]> {
-    const snapshot = await this.todos(uid).orderBy("position").get();
-    return snapshot.docs.map((doc) => toTodo(doc.id, doc.data() as TodoDoc));
-  }
-
   async addTodos(uid: string, texts: string[]): Promise<Todo[]> {
     const batch = this.db.batch();
     const added = newTodoDocs(texts, now()).map((doc) => {
@@ -372,38 +377,36 @@ export class FirestoreRepository implements Repository {
     return added;
   }
 
-  async setTodoDone(uid: string, id: string, done: boolean): Promise<Todo | null> {
-    const ref = this.todos(uid).doc(id);
-    return this.db.runTransaction(async (tx) => {
-      const snapshot = await tx.get(ref);
-      if (!snapshot.exists) return null;
-      const doneAt = done ? now() : null;
-      tx.update(ref, { doneAt });
-      return toTodo(id, { ...(snapshot.data() as TodoDoc), doneAt });
+  async moveTodosToList(uid: string, title: string): Promise<void> {
+    if ((await this.todos(uid).limit(1).get()).empty) return;
+    const ref = this.shopping(newSecret());
+    await this.db.runTransaction(async (tx) => {
+      // Read again inside the transaction: another tab may have moved them in the meantime.
+      const { docs } = await tx.get(this.todos(uid));
+      if (docs.length === 0) return;
+      const input = todosAsList(docs.map((doc) => [doc.id, doc.data() as TodoDoc]), title);
+      tx.create(ref, newShoppingDoc(uid, input, now()));
+      for (const doc of docs) tx.delete(doc.ref);
     });
   }
 
-  async deleteTodo(uid: string, id: string): Promise<void> {
-    await this.todos(uid).doc(id).delete();
-  }
-
-  async createShoppingList(ownerId: string, title: string, entries: ShoppingEntry[]): Promise<ShoppingList> {
+  async createShoppingList(ownerId: string, input: NewListInput): Promise<ShoppingList> {
     const id = newSecret();
-    const doc = newShoppingDoc(ownerId, title, entries, now());
+    const doc = newShoppingDoc(ownerId, input, now());
     await this.shopping(id).create(doc);
     return { id, ...doc };
   }
 
   async getShoppingList(id: string): Promise<ShoppingList | null> {
     const snapshot = await this.shopping(id).get();
-    return snapshot.exists ? { id, ...(snapshot.data() as ShoppingDoc) } : null;
+    return snapshot.exists ? { id, ...withShoppingDefaults(snapshot.data() as ShoppingDoc) } : null;
   }
 
   async listShoppingLists(uid: string): Promise<ShoppingList[]> {
     // Sorted here rather than in the query, which would need a composite index.
     const snapshot = await this.db.collection("shoppingLists").where("members", "array-contains", uid).get();
     return snapshot.docs
-      .map((doc) => ({ id: doc.id, ...(doc.data() as ShoppingDoc) }))
+      .map((doc) => ({ id: doc.id, ...withShoppingDefaults(doc.data() as ShoppingDoc) }))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
@@ -412,7 +415,7 @@ export class FirestoreRepository implements Repository {
     return this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) return null;
-      const doc = snapshot.data() as ShoppingDoc;
+      const doc = withShoppingDefaults(snapshot.data() as ShoppingDoc);
       const next = changedShoppingDoc(doc, change, now());
       if (!next) return "refused";
       if (next !== doc) tx.update(ref, { entries: next.entries, version: next.version, updatedAt: next.updatedAt });
@@ -420,15 +423,22 @@ export class FirestoreRepository implements Repository {
     });
   }
 
-  async renameShoppingList(id: string, title: string): Promise<ShoppingList | null> {
+  async updateShoppingList(id: string, patch: { title?: string; link?: LinkAccess }): Promise<ShoppingList | null> {
+    return this.replaceList(id, (doc) => touched(doc, patch, now()));
+  }
+
+  async setListPerson(id: string, uid: string, person: ListPerson | null): Promise<ShoppingList | null> {
+    return this.replaceList(id, (doc) => withPerson(doc, uid, person, now()));
+  }
+
+  private async replaceList(id: string, change: (doc: ShoppingDoc) => ShoppingDoc): Promise<ShoppingList | null> {
     const ref = this.shopping(id);
     return this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) return null;
-      const doc = snapshot.data() as ShoppingDoc;
-      const patch = { title, version: doc.version + 1, updatedAt: now() };
-      tx.update(ref, patch);
-      return { id, ...doc, ...patch };
+      const next = change(withShoppingDefaults(snapshot.data() as ShoppingDoc));
+      tx.set(ref, next);
+      return { id, ...next };
     });
   }
 
@@ -438,6 +448,19 @@ export class FirestoreRepository implements Repository {
 
   async deleteShoppingList(id: string): Promise<void> {
     await this.shopping(id).delete();
+  }
+
+  async getSiteAccess(): Promise<SiteAccess> {
+    const data = (await this.siteAccess().get()).data() as { special?: Record<string, true>; switches?: SiteAccess["switches"] } | undefined;
+    return { special: Object.keys(data?.special ?? {}), switches: data?.switches ?? {} };
+  }
+
+  async setSpecialUser(uid: string, special: boolean): Promise<void> {
+    await this.siteAccess().set({ special: { [uid]: special ? true : FieldValue.delete() } }, { merge: true });
+  }
+
+  async setFeature(feature: Feature, on: boolean): Promise<void> {
+    await this.siteAccess().set({ switches: { [feature]: on } }, { merge: true });
   }
 
   async getTips(): Promise<TipsByMonth> {
