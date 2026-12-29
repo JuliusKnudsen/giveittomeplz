@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useOtherAccess } from "@/components/other/use-other-access";
@@ -12,6 +12,7 @@ import { groupShopping, listPath, MAX_ADD_AT_ONCE, MAX_SHOPPING_TEXT, MAX_SHOPPI
 import { parseTodos } from "@/lib/todos";
 import { openPage } from "./open-page";
 import { ShareList } from "./share-list";
+import { useDragItem } from "./use-drag-item";
 import { useSharedList } from "./use-shared-list";
 import { useListWords } from "./words";
 
@@ -32,6 +33,7 @@ export function SharedList({ id }: { id: string }) {
   const [lastDone, setLastDone] = useState<string | null>(null);
   const [asking, setAsking] = useState<"clear" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
+  const { item: dragged, over, ghost, start: startDrag } = useDragItem(useCallback((entryId: string, category: string | null) => act({ type: "move", id: entryId, categoryId: category }), [act]));
   const input = useRef<HTMLTextAreaElement>(null);
 
   if (missing) {
@@ -126,18 +128,32 @@ export function SharedList({ id }: { id: string }) {
         />
       </li>
     ) : (
-      <li key={entry.id} className="flex items-center">
+      <li key={entry.id} className={`flex items-center ${dragged?.id === entry.id ? "opacity-40" : ""}`}>
         <label className={`flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-lg ${canEdit ? "cursor-pointer hover:bg-rose-50" : ""}`}>
           <input type="checkbox" className="h-6 w-6 shrink-0 accent-rose-600" checked={false} disabled={!canEdit} onChange={() => setDone(entry, true)} />
           <span className="min-w-0 break-words text-stone-900">{entry.text}</span>
         </label>
+        {canEdit && categories.length > 0 && (
+          // For a mouse or a finger. With a keyboard or a screen reader, the category is changed with the pencil next to it.
+          <span
+            aria-hidden="true"
+            title={t("shopping.drag")}
+            className="shrink-0 cursor-grab touch-none p-3 text-stone-400 select-none hover:text-stone-800"
+            onPointerDown={(event) => startDrag(event, entry)}
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+              {[6, 12, 18].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.7" />))}
+            </svg>
+          </span>
+        )}
         {canEdit && <EditButton label={t("shopping.editOne", { text: entry.text })} onClick={() => setEditing(entry.id)} />}
       </li>
     );
+  const dropRing = (zone: string) => (dragged && over === zone && zone !== (dragged.categoryId ?? "") ? "ring-2 ring-rose-600 ring-offset-4" : "");
   const box = "divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 pb-20">
+    <div className={`mx-auto max-w-2xl space-y-5 pb-20 ${dragged ? "cursor-grabbing select-none" : ""}`}>
       <header className="space-y-2">
         {pages[listKind] && (
           <button type="button" className="text-sm text-stone-500 underline hover:text-stone-800" onClick={() => openPage(listPath(listKind))}>
@@ -182,7 +198,15 @@ export function SharedList({ id }: { id: string }) {
       {!canEdit && <p className="rounded-xl bg-stone-100 px-4 py-3 text-sm text-stone-700">{t("shopping.readOnly")}</p>}
 
       {canEdit && (
-        <form onSubmit={add} className="card space-y-3">
+        <form onSubmit={add} className="card relative space-y-3" data-drop="">
+          {dragged?.categoryId && (
+            // Covers the form while dragging, so there is always somewhere to drop "no category" without the page jumping.
+            <div
+              className={`absolute inset-0 z-10 mb-0! flex items-center justify-center rounded-2xl border-2 border-dashed font-semibold ${over === "" ? "border-rose-600 bg-rose-50 text-rose-700" : "border-stone-300 bg-white text-stone-600"}`}
+            >
+              {t("shopping.noCategory")}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <div role="group" aria-label={t("shopping.kind")} className="flex rounded-xl border border-stone-300 p-0.5">
               {(["item", "category"] as const).map((option) => (
@@ -236,9 +260,13 @@ export function SharedList({ id }: { id: string }) {
         </p>
       )}
 
-      {loose.length > 0 && <ul className={box}>{loose.map(row)}</ul>}
+      {loose.length > 0 && (
+        <ul data-drop="" className={`${box} ${dropRing("")}`}>
+          {loose.map(row)}
+        </ul>
+      )}
       {categories.map(({ category, items }) => (
-        <section key={category.id} className="space-y-1.5">
+        <section key={category.id} data-drop={category.id} className={`space-y-1.5 rounded-2xl ${dropRing(category.id)}`}>
           {editing === category.id ? (
             <div className={box}>
               <EditEntry
@@ -312,6 +340,12 @@ export function SharedList({ id }: { id: string }) {
           <button type="button" className="px-2 py-1 text-stone-300 hover:text-white" aria-label={t("shopping.dismiss")} onClick={() => setLastDone(null)}>
             ✕
           </button>
+        </div>
+      )}
+
+      {dragged && (
+        <div ref={ghost} aria-hidden="true" className="pointer-events-none fixed top-0 left-0 z-40 h-0 w-0">
+          <span className="absolute right-2 bottom-2 block w-max max-w-60 truncate rounded-xl bg-stone-900 px-4 py-2 text-white shadow-lg">{dragged.text}</span>
         </div>
       )}
 

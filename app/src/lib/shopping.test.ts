@@ -23,6 +23,7 @@ describe("shopping list actions", () => {
       add(["new", "item", "cat"]),
       { type: "done", id: "milk", done: true },
       { type: "edit", id: "soap", text: "Sæbe", categoryId: "cat" },
+      { type: "move", id: "soap", categoryId: "cat" },
       { type: "remove", id: "cat" },
       { type: "clear", ids: ["milk", "soap"] },
     ];
@@ -36,6 +37,14 @@ describe("shopping list actions", () => {
     expect(groupShopping(apply(base, { type: "remove", id: "cat" }, "t")).loose.map((entry) => entry.id)).toEqual(["milk", "soap"]);
     expect(apply([], add(["a", "item", "gone"]), "t")[0].categoryId).toBeNull();
     expect(apply(base, { type: "done", id: "cat", done: true }, "t")).toEqual(base);
+  });
+
+  it("moves an item to the end of another category, or out of it, and nothing else", () => {
+    const moved = groupShopping(apply(base, { type: "move", id: "soap", categoryId: "cat" }, "t"));
+    expect([moved.loose, moved.categories[0].items.map((entry) => entry.id)]).toEqual([[], ["milk", "soap"]]);
+    expect(groupShopping(apply(base, { type: "move", id: "milk", categoryId: null }, "t")).loose.map((entry) => entry.id)).toEqual(["soap", "milk"]);
+    expect(apply(base, { type: "move", id: "milk", categoryId: "gone" }, "t")).toEqual(base);
+    expect(apply(base, { type: "move", id: "cat", categoryId: "cat" }, "t")).toEqual(base);
   });
 
   it("only clears what is still in the archive", () => {

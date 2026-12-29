@@ -106,6 +106,7 @@ export const shoppingActionSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("done"), id, done: z.boolean() }),
   z.object({ type: z.literal("edit"), id, text, categoryId: id.nullable() }),
+  z.object({ type: z.literal("move"), id, categoryId: id.nullable() }),
   z.object({ type: z.literal("remove"), id }),
   z.object({ type: z.literal("clear"), ids: z.array(id).min(1).max(MAX_SHOPPING_ENTRIES) }),
 ]);
@@ -139,6 +140,13 @@ export function applyShoppingAction(entries: ShoppingEntry[], action: ShoppingAc
       return entries.map((entry) =>
         entry.id === action.id ? { ...entry, text: action.text, categoryId: entry.kind === "item" && isCategory ? action.categoryId : null } : entry,
       );
+    }
+    case "move": {
+      // Only touches the category, so a text someone else is correcting at the same time is kept. The item lands last.
+      const item = entries.find((entry) => entry.id === action.id && entry.kind === "item");
+      const known = action.categoryId === null || entries.some((entry) => entry.id === action.categoryId && entry.kind === "category");
+      if (!item || !known || item.categoryId === action.categoryId) return entries;
+      return [...entries.filter((entry) => entry !== item), { ...item, categoryId: action.categoryId }];
     }
     case "remove":
       // Removing a category keeps its items; they just lose their heading.
