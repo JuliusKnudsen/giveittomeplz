@@ -31,6 +31,8 @@ export async function authenticate(request: Request): Promise<AuthUser | null> {
     return { uid: `dev-${name}` };
   }
 
+  // A Firebase token is a JWT. Anything else, such as a list key, is refused without asking Google.
+  if (token.split(".").length !== 3) return null;
   try {
     const decoded = await adminAuth().verifyIdToken(token);
     return { uid: decoded.uid };

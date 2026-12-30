@@ -5,7 +5,7 @@ export const privacy = defineArea({
     "meta.title": "Privatlivspolitik",
     "meta.description": "Hvilke oplysninger GiveItToMePlz gemmer, hvorfor, og hvordan du kan få dem slettet.",
     "title": "Privatlivspolitik",
-    "updated": "Senest opdateret: 29. december 2026",
+    "updated": "Senest opdateret: 30. december 2026",
     "intro.strong": "Dine oplysninger, lister og ønsker bliver aldrig solgt eller givet videre til andre",
     "intro.body":
       "GiveItToMePlz er en gratis og reklamefri ønskelisteside. {strong} til deres egne formål, og vi viser ingen reklamer. Vi bruger kun de tjenester, der skal til for at drive siden (se nedenfor){end}",
@@ -40,7 +40,7 @@ export const privacy = defineArea({
       "titel, beskrivelse, dato, links, billeder, priser og noter, som du selv skriver. Undgå at skrive følsomme oplysninger i dine ønsker.",
     "owner.shared.label": "Fælles lister:",
     "owner.shared.body":
-      "hvis du laver eller bliver tilføjet til en fælles liste, gemmer vi dens indhold, og hvem der har adgang. Listens ejer kan se det navn eller den e-mail, de tilføjede dig med.",
+      "hvis du laver eller bliver tilføjet til en fælles liste, gemmer vi dens indhold, og hvem der har adgang. Listens ejer kan se det navn eller den e-mail, de tilføjede dig med. Ejeren kan give et program, fx et smart home, en nøgle til en indkøbsliste. Så kan programmet læse og ændre listen, og vi husker, hvilke varer der ofte kommer på den, indtil den sidste nøgle eller listen slettes.",
     "owner.profile.label": "Søgbar profil (kun hvis du selv slår den til):",
     "owner.profile.body":
       "dit viste navn kan søges frem af andre, og dine offentlige lister vises på din profil. Din e-mail vises aldrig. Du kan slå det fra igen under Konto.",
@@ -113,7 +113,7 @@ export const privacy = defineArea({
     "meta.title": "Privacy policy",
     "meta.description": "What information GiveItToMePlz stores, why, and how you can have it deleted.",
     "title": "Privacy policy",
-    "updated": "Last updated: 29 December 2026",
+    "updated": "Last updated: 30 December 2026",
     "intro.strong": "Your information, lists and wishes are never sold or passed on to others",
     "intro.body":
       "GiveItToMePlz is a free, ad-free wishlist site. {strong} for their own purposes, and we show no ads. We only use the services needed to run the site (see below){end}",
@@ -148,7 +148,7 @@ export const privacy = defineArea({
       "title, description, date, links, images, prices and notes that you write yourself. Avoid entering sensitive information in your wishes.",
     "owner.shared.label": "Shared lists:",
     "owner.shared.body":
-      "if you make or are added to a shared list, we store its contents and who has access. The list's owner can see the name or email they added you with.",
+      "if you make or are added to a shared list, we store its contents and who has access. The list's owner can see the name or email they added you with. The owner can give a program, such as a smart home, a key to a shopping list. The program can then read and change the list, and we remember which items are often added to it, until the last key or the list is deleted.",
     "owner.profile.label": "Searchable profile (only if you turn it on yourself):",
     "owner.profile.body":
       "your display name can be found by others, and your public lists are shown on your profile. Your email is never shown. You can turn this off again under Account.",

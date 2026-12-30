@@ -28,7 +28,12 @@ import {
   toProfile,
   toSavedSummary,
   withWishDefaults,
+  ANSWER_KEPT_MS,
+  byCreatedAt,
   changedShoppingDoc,
+  type ListKeyDoc,
+  toListKey,
+  workedShoppingDoc,
   newShoppingDoc,
   newTodoDocs,
   type ShoppingDoc,
@@ -42,9 +47,10 @@ import {
   type WishFields,
 } from "./shared";
 import type { Feature, SiteAccess } from "../features";
-import type { LinkAccess, ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
+import { MAX_LIST_KEYS, type LinkAccess, type ListKey, type ListPerson, type ShoppingEntry, type ShoppingList } from "../shopping";
+import { historyFrom } from "../shopping-history";
 import type { Todo } from "../todos";
-import type { NewListInput, Repository } from "./types";
+import type { ListWork, NewListInput, Repository } from "./types";
 
 const now = () => new Date().toISOString();
 
@@ -58,6 +64,8 @@ type ListDoc = Omit<WishList, "id">;
  *   users/{uid}/songTexts/{songId}    ({ lyrics, updatedAt }, song texts in "Andet"; uid "_special" = shared by special users)
  *   users/{uid}/todos/{todoId}        (old private todos, moved into a list when their owner opens /todo)
  *   shoppingLists/{secretId}          (a shared shopping or todo list with all its entries in one document, so checking for news is one read)
+ *   shoppingLists/{secretId}/answers/{hash}   ({ at, answer }, given again when a program repeats a request within a day)
+ *   listKeys/{hash of the secret}     ({ id, listId, name, createdAt, lastUsedAt }, keys that open one list through /api/v1)
  *   config/access             ({ special: { uid: true }, switches: { feature: boolean } }, chosen by the owner at /admin)
  *   config/funding            ({ tips: { "YYYY-MM": amount } })
  */
@@ -90,6 +98,14 @@ export class FirestoreRepository implements Repository {
 
   private shopping(id: string) {
     return this.db.collection("shoppingLists").doc(id);
+  }
+
+  private listKey(secretHash: string) {
+    return this.db.collection("listKeys").doc(secretHash);
+  }
+
+  private keysOf(listId: string) {
+    return this.db.collection("listKeys").where("listId", "==", listId);
   }
 
   private siteAccess() {
@@ -418,9 +434,40 @@ export class FirestoreRepository implements Repository {
       const doc = withShoppingDefaults(snapshot.data() as ShoppingDoc);
       const next = changedShoppingDoc(doc, change, now());
       if (!next) return "refused";
-      if (next !== doc) tx.update(ref, { entries: next.entries, version: next.version, updatedAt: next.updatedAt });
+      if (next !== doc) tx.update(ref, this.entriesPatch(next));
       return { id, ...next };
     });
+  }
+
+  private entriesPatch({ entries, history, version, updatedAt }: ShoppingDoc) {
+    return { entries, version, updatedAt, ...(history && { history }) };
+  }
+
+  async workOnShoppingList<T>(id: string, work: ListWork<T>, onceKey?: string): Promise<T | null> {
+    const ref = this.shopping(id);
+    const answers = ref.collection("answers");
+    const result = await this.db.runTransaction(async (tx) => {
+      const [snapshot, kept] = await Promise.all([tx.get(ref), onceKey ? tx.get(answers.doc(onceKey)) : null]);
+      if (!snapshot.exists) return null;
+      const old = kept?.data() as { at: string; answer: string } | undefined;
+      if (old && Date.parse(old.at) > Date.now() - ANSWER_KEPT_MS) return { answer: JSON.parse(old.answer) as T };
+      const doc = withShoppingDefaults(snapshot.data() as ShoppingDoc);
+      const { next, answer } = workedShoppingDoc(id, doc, work, now());
+      if (next !== doc) tx.update(ref, this.entriesPatch(next));
+      if (onceKey) tx.set(answers.doc(onceKey), { at: now(), answer: JSON.stringify(answer) });
+      return { answer };
+    });
+    if (result && onceKey) await this.deleteOldAnswers(id).catch(() => undefined);
+    return result && result.answer;
+  }
+
+  private async deleteOldAnswers(id: string) {
+    const before = new Date(Date.now() - ANSWER_KEPT_MS).toISOString();
+    const { docs } = await this.shopping(id).collection("answers").where("at", "<", before).limit(100).get();
+    if (docs.length === 0) return;
+    const batch = this.db.batch();
+    for (const doc of docs) batch.delete(doc.ref);
+    await batch.commit();
   }
 
   async updateShoppingList(id: string, patch: { title?: string; link?: LinkAccess }): Promise<ShoppingList | null> {
@@ -447,7 +494,46 @@ export class FirestoreRepository implements Repository {
   }
 
   async deleteShoppingList(id: string): Promise<void> {
-    await this.shopping(id).delete();
+    const { docs } = await this.keysOf(id).get();
+    await Promise.all(docs.map((doc) => doc.ref.delete()));
+    await this.db.recursiveDelete(this.shopping(id));
+  }
+
+  async createListKey(listId: string, name: string, secretHash: string): Promise<ListKey | "full" | null> {
+    return this.db.runTransaction(async (tx) => {
+      const [snapshot, keys] = await Promise.all([tx.get(this.shopping(listId)), tx.get(this.keysOf(listId))]);
+      if (!snapshot.exists) return null;
+      if (keys.size >= MAX_LIST_KEYS) return "full";
+      const key: ListKeyDoc = { id: newId(), listId, name, createdAt: now(), lastUsedAt: null };
+      const list = snapshot.data() as ShoppingDoc;
+      tx.create(this.listKey(secretHash), key);
+      if (!list.history) tx.update(snapshot.ref, { history: historyFrom(list.entries, list.createdAt) });
+      return toListKey(key);
+    });
+  }
+
+  async listListKeys(listId: string): Promise<ListKey[]> {
+    const { docs } = await this.keysOf(listId).get();
+    return docs.map((doc) => toListKey(doc.data() as ListKeyDoc)).sort(byCreatedAt);
+  }
+
+  async revokeListKey(listId: string, keyId: string): Promise<void> {
+    await this.db.runTransaction(async (tx) => {
+      const [snapshot, { docs }] = await Promise.all([tx.get(this.shopping(listId)), tx.get(this.keysOf(listId))]);
+      const gone = docs.filter((doc) => (doc.data() as ListKeyDoc).id === keyId);
+      for (const doc of gone) tx.delete(doc.ref);
+      if (snapshot.exists && gone.length === docs.length) tx.update(snapshot.ref, { history: FieldValue.delete() });
+    });
+  }
+
+  async findListKey(secretHash: string): Promise<(ListKey & { listId: string }) | null> {
+    const snapshot = await this.listKey(secretHash).get();
+    return snapshot.exists ? (snapshot.data() as ListKeyDoc) : null;
+  }
+
+  async setListKeyUsed(secretHash: string, at: string): Promise<void> {
+    // `update` fails when the key was revoked in the meantime, so it can never come back.
+    await this.listKey(secretHash).update({ lastUsedAt: at });
   }
 
   async getSiteAccess(): Promise<SiteAccess> {

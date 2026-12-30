@@ -25,7 +25,12 @@ import {
   saveBlockedReason,
   toProfile,
   toSavedSummary,
+  ANSWER_KEPT_MS,
+  byCreatedAt,
   changedShoppingDoc,
+  type ListKeyDoc,
+  toListKey,
+  workedShoppingDoc,
   newShoppingDoc,
   newTodoDocs,
   type ShoppingDoc,
@@ -37,9 +42,10 @@ import {
   type TodoDoc,
 } from "./shared";
 import type { Feature, SiteAccess } from "../features";
-import type { LinkAccess, ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
+import { MAX_LIST_KEYS, type LinkAccess, type ListKey, type ListPerson, type ShoppingEntry, type ShoppingList } from "../shopping";
+import { historyFrom } from "../shopping-history";
 import type { Todo } from "../todos";
-import type { NewListInput, Repository } from "./types";
+import type { ListWork, NewListInput, Repository } from "./types";
 
 const now = () => new Date().toISOString();
 
@@ -53,6 +59,8 @@ export class MemoryRepository implements Repository {
   private switches: SiteAccess["switches"] = {};
   private songTexts = new Map<string, Map<string, string>>();
   private shopping = new Map<string, ShoppingDoc>();
+  private listKeys = new Map<string, ListKeyDoc>();
+  private answers = new Map<string, { at: number; answer: string }>();
   private todos = new Map<string, Map<string, TodoDoc>>();
   private saved = new Map<string, Map<string, SavedList>>();
 
@@ -275,6 +283,17 @@ export class MemoryRepository implements Repository {
     return { id, ...next };
   }
 
+  async workOnShoppingList<T>(id: string, work: ListWork<T>, onceKey?: string): Promise<T | null> {
+    const doc = this.shopping.get(id);
+    if (!doc) return null;
+    const kept = this.answers.get(`${id}/${onceKey}`);
+    if (kept && kept.at > Date.now() - ANSWER_KEPT_MS) return JSON.parse(kept.answer) as T;
+    const { next, answer } = workedShoppingDoc(id, doc, work, now());
+    this.shopping.set(id, next);
+    if (onceKey) this.answers.set(`${id}/${onceKey}`, { at: Date.now(), answer: JSON.stringify(answer) });
+    return answer;
+  }
+
   async updateShoppingList(id: string, patch: { title?: string; link?: LinkAccess }): Promise<ShoppingList | null> {
     return this.replaceList(id, (doc) => touched(doc, patch, now()));
   }
@@ -298,6 +317,41 @@ export class MemoryRepository implements Repository {
 
   async deleteShoppingList(id: string): Promise<void> {
     this.shopping.delete(id);
+    for (const [hash, key] of this.listKeys) if (key.listId === id) this.listKeys.delete(hash);
+    for (const key of this.answers.keys()) if (key.startsWith(`${id}/`)) this.answers.delete(key);
+  }
+
+  async createListKey(listId: string, name: string, secretHash: string): Promise<ListKey | "full" | null> {
+    const doc = this.shopping.get(listId);
+    if (!doc) return null;
+    if ((await this.listListKeys(listId)).length >= MAX_LIST_KEYS) return "full";
+    const key: ListKeyDoc = { id: newId(), listId, name, createdAt: now(), lastUsedAt: null };
+    this.listKeys.set(secretHash, key);
+    if (!doc.history) this.shopping.set(listId, { ...doc, history: historyFrom(doc.entries, doc.createdAt) });
+    return toListKey(key);
+  }
+
+  async listListKeys(listId: string): Promise<ListKey[]> {
+    return [...this.listKeys.values()].filter((key) => key.listId === listId).map(toListKey).sort(byCreatedAt);
+  }
+
+  async revokeListKey(listId: string, keyId: string): Promise<void> {
+    for (const [hash, key] of this.listKeys) if (key.listId === listId && key.id === keyId) this.listKeys.delete(hash);
+    const doc = this.shopping.get(listId);
+    if (!doc || (await this.listListKeys(listId)).length > 0) return;
+    const rest = { ...doc };
+    delete rest.history;
+    this.shopping.set(listId, rest);
+  }
+
+  async findListKey(secretHash: string): Promise<(ListKey & { listId: string }) | null> {
+    const key = this.listKeys.get(secretHash);
+    return key ? { ...key } : null;
+  }
+
+  async setListKeyUsed(secretHash: string, at: string): Promise<void> {
+    const key = this.listKeys.get(secretHash);
+    if (key) this.listKeys.set(secretHash, { ...key, lastUsedAt: at });
   }
 
   async getSiteAccess(): Promise<SiteAccess> {

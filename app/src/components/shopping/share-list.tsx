@@ -7,10 +7,11 @@ import { apiErrorMessage } from "@/components/price-tools";
 import { api, ApiError } from "@/lib/api-client";
 import { MIN_SEARCH_LENGTH } from "@/lib/domain";
 import { useT } from "@/lib/i18n/client";
-import { LINK_ACCESS, LIST_ROLES, type LinkAccess, type ListRole, type ListSharing } from "@/lib/shopping";
+import { LINK_ACCESS, LIST_ROLES, type LinkAccess, type ListKind, type ListRole, type ListSharing } from "@/lib/shopping";
+import { ListKeys } from "./list-keys";
 
 /** The QR code and the link, and for the owner also what they give access to and which people were added. */
-export function ShareList({ id, title, isOwner }: { id: string; title: string; isOwner: boolean }) {
+export function ShareList({ id, kind, title, isOwner }: { id: string; kind: ListKind; title: string; isOwner: boolean }) {
   const { t } = useT();
   const { getToken } = useAuth();
   const [sharing, setSharing] = useState<ListSharing | null>(null);
@@ -62,6 +63,7 @@ export function ShareList({ id, title, isOwner }: { id: string; title: string; i
       )}
       <LinkAndCode title={title} help={sharing ? t(`shopping.link.${sharing.link}.help`) : isOwner ? null : t("shopping.link.guest")} />
       {sharing && <People id={id} sharing={sharing} onChange={setSharing} />}
+      {isOwner && kind === "shopping" && <ListKeys id={id} />}
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}

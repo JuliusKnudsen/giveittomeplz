@@ -13,7 +13,7 @@ import type {
   WishUpdate,
 } from "../domain";
 import type { Feature, SiteAccess } from "../features";
-import type { LinkAccess, ListKind, ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
+import type { LinkAccess, ListKey, ListKind, ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
 import type { Todo } from "../todos";
 
 export interface NewListInput {
@@ -22,6 +22,12 @@ export interface NewListInput {
   entries: ShoppingEntry[];
   link: LinkAccess;
 }
+
+/**
+ * A change to a list that also gives an answer, written from the list as it is after the change. It may run more than once, and
+ * throws to change nothing.
+ */
+export type ListWork<T> = (list: ShoppingList, timestamp: string) => { entries: ShoppingEntry[]; answer: (after: ShoppingList) => T };
 
 /**
  * The only way the rest of the app talks to storage. Swap the implementation
@@ -88,11 +94,24 @@ export interface Repository {
   listShoppingLists(uid: string): Promise<ShoppingList[]>;
   /** Atomic, so two people never overwrite each other. `change` returns the new entries, or null to refuse. */
   changeShoppingList(id: string, change: (entries: ShoppingEntry[]) => ShoppingEntry[] | null): Promise<ShoppingList | "refused" | null>;
+  /**
+   * The same for outside programs. With a `onceKey`, the first answer is kept for a day and given again without doing anything.
+   * Null when the list does not exist.
+   */
+  workOnShoppingList<T>(id: string, work: ListWork<T>, onceKey?: string): Promise<T | null>;
   updateShoppingList(id: string, patch: { title?: string; link?: LinkAccess }): Promise<ShoppingList | null>;
   /** Adds a person, changes what they may do, or removes them (null). */
   setListPerson(id: string, uid: string, person: ListPerson | null): Promise<ShoppingList | null>;
   joinShoppingList(id: string, uid: string): Promise<void>;
+  /** Its keys, history and kept answers go with it. */
   deleteShoppingList(id: string): Promise<void>;
+
+  /** Keys for outside programs. The first one starts the list's history, and when the last is revoked the history is deleted. */
+  createListKey(listId: string, name: string, secretHash: string): Promise<ListKey | "full" | null>;
+  listListKeys(listId: string): Promise<ListKey[]>;
+  revokeListKey(listId: string, keyId: string): Promise<void>;
+  findListKey(secretHash: string): Promise<(ListKey & { listId: string }) | null>;
+  setListKeyUsed(secretHash: string, at: string): Promise<void>;
 
   /** Who the owner made special users, and which of their pages are switched off. */
   getSiteAccess(): Promise<SiteAccess>;

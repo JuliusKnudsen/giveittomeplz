@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { MAX_QUANTITY } from "./item-text";
+import type { BoughtItem } from "./shopping-history";
 
 /**
  * Shared lists. Shopping lists and todo lists are the same thing with different words and pages, so both live here and are
@@ -32,6 +34,22 @@ export interface ShoppingEntry {
   categoryId: string | null;
   /** When the item was checked off and moved to the archive. */
   doneAt: string | null;
+  /** The rest is only for items, and missing on older ones. */
+  quantity?: number | null;
+  unit?: string | null;
+  note?: string | null;
+  /** The name of the key that added it from outside (/api/v1); never a person. */
+  addedBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** Lets a program at home use one shopping list through /api/v1. The secret itself is shown once and never stored. */
+export interface ListKey {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
 }
 
 export interface ShoppingList {
@@ -49,6 +67,8 @@ export interface ShoppingList {
   version: number;
   createdAt: string;
   updatedAt: string;
+  /** What is usually bought, for suggestions. Exists only while the list has a key. */
+  history?: BoughtItem[];
 }
 
 /** What anyone with access gets. No user ids. */
@@ -88,9 +108,20 @@ export const MAX_SHOPPING_TEXT = 300;
 export const MAX_SHOPPING_TITLE = 80;
 export const MAX_ADD_AT_ONCE = 50;
 export const MAX_LIST_PEOPLE = 50;
+export const MAX_LIST_KEYS = 10;
+export const MAX_KEY_NAME = 40;
+export const MAX_UNIT = 20;
+export const MAX_NOTE = 200;
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{8,40}$/);
 const text = z.string().trim().min(1).max(MAX_SHOPPING_TEXT);
+
+/** The details of an item. Left out means "keep what it has". */
+export const itemDetails = {
+  quantity: z.number().positive().max(MAX_QUANTITY).nullish(),
+  unit: z.string("unit must be text").trim().max(MAX_UNIT, `unit can have at most ${MAX_UNIT} characters`).nullish(),
+  note: z.string("note must be text").trim().max(MAX_NOTE, `note can have at most ${MAX_NOTE} characters`).nullish(),
+};
 
 /**
  * Every action can safely be applied twice: a phone with bad reception sends it again when it never got an answer.
@@ -105,7 +136,7 @@ export const shoppingActionSchema = z.discriminatedUnion("type", [
       .max(MAX_ADD_AT_ONCE),
   }),
   z.object({ type: z.literal("done"), id, done: z.boolean() }),
-  z.object({ type: z.literal("edit"), id, text, categoryId: id.nullable() }),
+  z.object({ type: z.literal("edit"), id, text, categoryId: id.nullable(), ...itemDetails }),
   z.object({ type: z.literal("move"), id, categoryId: id.nullable() }),
   z.object({ type: z.literal("remove"), id }),
   z.object({ type: z.literal("clear"), ids: z.array(id).min(1).max(MAX_SHOPPING_ENTRIES) }),
@@ -126,27 +157,35 @@ export function applyShoppingAction(entries: ShoppingEntry[], action: ShoppingAc
           ...entry,
           categoryId: entry.kind === "item" && entry.categoryId && categories.has(entry.categoryId) ? entry.categoryId : null,
           doneAt: null,
+          ...(entry.kind === "item" && { createdAt: timestamp, updatedAt: timestamp }),
         })),
       ];
     }
     case "done":
       return entries.map((entry) =>
         entry.id === action.id && entry.kind === "item" && Boolean(entry.doneAt) !== action.done
-          ? { ...entry, doneAt: action.done ? timestamp : null }
+          ? { ...entry, doneAt: action.done ? timestamp : null, updatedAt: timestamp }
           : entry,
       );
     case "edit": {
       const isCategory = entries.some((entry) => entry.id === action.categoryId && entry.kind === "category");
-      return entries.map((entry) =>
-        entry.id === action.id ? { ...entry, text: action.text, categoryId: entry.kind === "item" && isCategory ? action.categoryId : null } : entry,
-      );
+      return entries.map((entry) => {
+        if (entry.id !== action.id) return entry;
+        if (entry.kind === "category") return { ...entry, text: action.text };
+        const next: ShoppingEntry = { ...entry, text: action.text, categoryId: isCategory ? action.categoryId : null };
+        if (action.quantity !== undefined) next.quantity = action.quantity;
+        if (action.unit !== undefined) next.unit = action.unit || null;
+        if (action.note !== undefined) next.note = action.note || null;
+        const isSame = (["text", "categoryId", "quantity", "unit", "note"] as const).every((key) => (next[key] ?? null) === (entry[key] ?? null));
+        return isSame ? entry : { ...next, updatedAt: timestamp };
+      });
     }
     case "move": {
       // Only touches the category, so a text someone else is correcting at the same time is kept. The item lands last.
       const item = entries.find((entry) => entry.id === action.id && entry.kind === "item");
       const known = action.categoryId === null || entries.some((entry) => entry.id === action.categoryId && entry.kind === "category");
       if (!item || !known || item.categoryId === action.categoryId) return entries;
-      return [...entries.filter((entry) => entry !== item), { ...item, categoryId: action.categoryId }];
+      return [...entries.filter((entry) => entry !== item), { ...item, categoryId: action.categoryId, updatedAt: timestamp }];
     }
     case "remove":
       // Removing a category keeps its items; they just lose their heading.

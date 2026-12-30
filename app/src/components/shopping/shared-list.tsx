@@ -8,7 +8,8 @@ import { useOtherAccess } from "@/components/other/use-other-access";
 import { apiErrorMessage } from "@/components/price-tools";
 import { api } from "@/lib/api-client";
 import { useT } from "@/lib/i18n/client";
-import { groupShopping, listPath, MAX_ADD_AT_ONCE, MAX_SHOPPING_TEXT, MAX_SHOPPING_TITLE, type ShoppingEntry } from "@/lib/shopping";
+import { amountText, MAX_QUANTITY } from "@/lib/item-text";
+import { groupShopping, listPath, MAX_ADD_AT_ONCE, MAX_NOTE, MAX_SHOPPING_TEXT, MAX_SHOPPING_TITLE, MAX_UNIT, type ShoppingAction, type ShoppingEntry } from "@/lib/shopping";
 import { parseTodos } from "@/lib/todos";
 import { openPage } from "./open-page";
 import { ShareList } from "./share-list";
@@ -116,8 +117,9 @@ export function SharedList({ id }: { id: string }) {
           entry={entry}
           categories={categories.map(({ category }) => category)}
           categoryHint={word("removeCategoryHint")}
-          onSave={(text, category) => {
-            act({ type: "edit", id: entry.id, text, categoryId: category });
+          withDetails={listKind === "shopping"}
+          onSave={(changes) => {
+            act({ type: "edit", id: entry.id, ...changes });
             setEditing(null);
           }}
           onRemove={() => {
@@ -131,7 +133,10 @@ export function SharedList({ id }: { id: string }) {
       <li key={entry.id} className={`flex items-center ${dragged?.id === entry.id ? "opacity-40" : ""}`}>
         <label className={`flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-lg ${canEdit ? "cursor-pointer hover:bg-rose-50" : ""}`}>
           <input type="checkbox" className="h-6 w-6 shrink-0 accent-rose-600" checked={false} disabled={!canEdit} onChange={() => setDone(entry, true)} />
-          <span className="min-w-0 break-words text-stone-900">{entry.text}</span>
+          <span className="min-w-0 break-words text-stone-900">
+            {entry.text}
+            <Details entry={entry} />
+          </span>
         </label>
         {canEdit && categories.length > 0 && (
           // For a mouse or a finger. With a keyboard or a screen reader, the category is changed with the pencil next to it.
@@ -193,7 +198,7 @@ export function SharedList({ id }: { id: string }) {
         </p>
       </header>
 
-      {sharing && <ShareList id={id} title={list.title} isOwner={list.isOwner} />}
+      {sharing && <ShareList id={id} kind={listKind} title={list.title} isOwner={list.isOwner} />}
 
       {!canEdit && <p className="rounded-xl bg-stone-100 px-4 py-3 text-sm text-stone-700">{t("shopping.readOnly")}</p>}
 
@@ -273,7 +278,7 @@ export function SharedList({ id }: { id: string }) {
                 entry={category}
                 categories={[]}
                 categoryHint={word("removeCategoryHint")}
-                onSave={(text) => {
+                onSave={({ text }) => {
                   act({ type: "edit", id: category.id, text, categoryId: null });
                   setEditing(null);
                 }}
@@ -308,7 +313,9 @@ export function SharedList({ id }: { id: string }) {
           <ul className={box}>
             {archive.map((entry) => (
               <li key={entry.id} className="flex items-center gap-2 py-1.5 pr-2 pl-4">
-                <span className="min-w-0 flex-1 break-words text-stone-500 line-through">{entry.text}</span>
+                <span className="min-w-0 flex-1 break-words text-stone-500 line-through">
+                  {[entry.text, amountText(entry)].filter(Boolean).join(", ")}
+                </span>
                 {canEdit && (
                   <button type="button" className="btn-ghost shrink-0 px-3" aria-label={t("shopping.putBackOne", { text: entry.text })} onClick={() => setDone(entry, false)}>
                     {t("shopping.putBack")}
@@ -368,6 +375,19 @@ export function SharedList({ id }: { id: string }) {
   );
 }
 
+/** The amount and the note, when the item has them. */
+function Details({ entry }: { entry: ShoppingEntry }) {
+  const amount = amountText(entry);
+  return (
+    <>
+      {amount && <span className="ml-2 text-base whitespace-nowrap text-stone-500">{amount}</span>}
+      {entry.note && <span className="block text-sm text-stone-500">{entry.note}</span>}
+    </>
+  );
+}
+
+type EntryChanges = Omit<Extract<ShoppingAction, { type: "edit" }>, "type" | "id">;
+
 function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" className="shrink-0 rounded-lg p-3 text-stone-400 hover:text-stone-800" aria-label={label} title={label} onClick={onClick}>
@@ -382,6 +402,7 @@ function EditEntry({
   entry,
   categories,
   categoryHint,
+  withDetails = false,
   onSave,
   onRemove,
   onCancel,
@@ -389,22 +410,35 @@ function EditEntry({
   entry: ShoppingEntry;
   categories: ShoppingEntry[];
   categoryHint: string;
-  onSave: (text: string, categoryId: string | null) => void;
+  /** Also the amount and a note. */
+  withDetails?: boolean;
+  onSave: (changes: EntryChanges) => void;
   onRemove: () => void;
   onCancel: () => void;
 }) {
   const { t } = useT();
   const [text, setText] = useState(entry.text);
   const [categoryId, setCategoryId] = useState(entry.categoryId ?? "");
+  const [quantity, setQuantity] = useState(entry.quantity ? String(entry.quantity) : "");
+  const [unit, setUnit] = useState(entry.unit ?? "");
+  const [note, setNote] = useState(entry.note ?? "");
+  const details = { quantity: Number(quantity) || null, unit: unit.trim() || null, note: note.trim() || null };
   return (
     <form
       className="space-y-2 p-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (text.trim()) onSave(text.trim(), categoryId || null);
+        if (text.trim()) onSave({ text: text.trim(), categoryId: categoryId || null, ...(withDetails && details) });
       }}
     >
       <input autoFocus required className="input text-base" aria-label={t("shopping.text")} maxLength={MAX_SHOPPING_TEXT} value={text} onChange={(event) => setText(event.target.value)} />
+      {withDetails && (
+        <div className="flex gap-2">
+          <input type="number" inputMode="decimal" step="any" min={0} max={MAX_QUANTITY} className="input w-20 shrink-0 text-base" aria-label={t("shopping.quantity")} placeholder={t("shopping.quantity")} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+          <input className="input w-20 shrink-0 text-base" aria-label={t("shopping.unit")} placeholder={t("shopping.unit")} maxLength={MAX_UNIT} value={unit} onChange={(event) => setUnit(event.target.value)} />
+          <input className="input min-w-0 flex-1 text-base" aria-label={t("shopping.note")} placeholder={t("shopping.note")} maxLength={MAX_NOTE} value={note} onChange={(event) => setNote(event.target.value)} />
+        </div>
+      )}
       {categories.length > 0 && (
         <select className="input" aria-label={t("shopping.category")} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
           <option value="">{t("shopping.noCategory")}</option>

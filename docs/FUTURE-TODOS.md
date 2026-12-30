@@ -9,7 +9,7 @@ Ideas the owner wants built next, with the context an assistant needs to pick th
 ## Ideas for the shared lists (/indkob and /todo)
 
 Live for special users. See "Shared lists" in [HANDOVER.md](HANDOVER.md). Not built, only if the owner asks: open it to all
-users (needs a text on `/privacy` first), own templates, drag to change the order (dragging between categories exists), a new link when the old one was shared too widely, amounts and prices, a "leave this list" button, more switches at `/admin`.
+users (needs a text on `/privacy` first), own templates, drag to change the order (dragging between categories exists), a new link when the old one was shared too widely, splitting "2 l mælk" typed on the website into amount and name (the API for programs does it), prices, a "leave this list" button, more switches at `/admin`.
 
 ---
 

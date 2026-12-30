@@ -1,7 +1,7 @@
 import "server-only";
 import { isValidId } from "@/lib/ids";
 import { getRepository } from "@/lib/repository";
-import { roleOn, type ListRole, type ListSharing, type ShoppingList, type ShoppingView } from "@/lib/shopping";
+import { roleOn, type ListKey, type ListRole, type ListSharing, type ShoppingList, type ShoppingView } from "@/lib/shopping";
 import { featureOn } from "./admin";
 import { authenticate, type AuthUser } from "./auth";
 import { json, notFound } from "./http";
@@ -37,6 +37,18 @@ export function viewResponse(list: ShoppingList, uid: string | undefined): Respo
     canEdit: roleOn(list, uid) === "edit",
   };
   return fresh({ list: view });
+}
+
+/** Keys for outside programs belong to a shopping list, and only its owner sees them. */
+export async function openOwnShoppingList(request: Request, id: string) {
+  const access = await openOwnList(request, id);
+  return "response" in access || access.list.kind === "shopping" ? access : { response: notFound(request) };
+}
+
+/** `secret` is only sent in the answer to creating the key. */
+export async function keysResponse(listId: string, secret?: string): Promise<Response> {
+  const keys: ListKey[] = await getRepository().listListKeys(listId);
+  return fresh({ keys, ...(secret && { secret }) });
 }
 
 export function sharingResponse(list: ShoppingList): Response {

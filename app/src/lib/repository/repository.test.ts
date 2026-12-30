@@ -255,6 +255,43 @@ function repositoryContract(name: string, create: () => Promise<Repository> | Re
       expect(await repo.setListPerson("no-such-list", friend, null)).toBeNull();
     });
 
+    it("opens a list with keys, keeps history only while there is one, and works once per onceKey", async () => {
+      const [first, second] = [hashSecret(`${Math.random()}`), hashSecret(`${Math.random()}`)];
+      const { id } = await repo.createShoppingList("key-owner", { kind: "shopping", title: "Uge 1", entries: [], link: "edit" });
+      const entry = (n: number) => ({ id: `entry-${n}`, kind: "item" as const, text: `Vare ${n}`, categoryId: null, doneAt: null });
+      await repo.changeShoppingList(id, () => [entry(1)]);
+      expect(await repo.createListKey("no-such-list", "x", first)).toBeNull();
+      const one = await repo.createListKey(id, "One", first);
+      const two = await repo.createListKey(id, "Two", second);
+      if (!one || one === "full" || !two || two === "full") throw new Error("no key");
+      expect(await repo.findListKey(first)).toMatchObject({ listId: id, name: "One", lastUsedAt: null });
+      await repo.setListKeyUsed(first, "2026-12-30T00:00:00.000Z");
+      expect((await repo.listListKeys(id)).find((key) => key.id === one.id)).toEqual({ ...one, lastUsedAt: "2026-12-30T00:00:00.000Z" });
+
+      const add = (n: number, onceKey?: string) =>
+        repo.workOnShoppingList(id, (list) => ({ entries: [...list.entries, entry(n)], answer: (after) => ({ version: after.version, count: after.entries.length }) }), onceKey);
+      const answers = await Promise.all([add(2, "same"), add(3), add(2, "same")]);
+      expect(answers[0]).toEqual(answers[2]);
+      const list = await repo.getShoppingList(id);
+      expect(list?.entries).toHaveLength(3);
+      expect(list?.history?.map((item) => item.name).sort()).toEqual(["Vare 1", "Vare 2", "Vare 3"]);
+      const fail = repo.workOnShoppingList(id, () => {
+        throw new Error("refused");
+      });
+      await expect(fail).rejects.toThrow("refused");
+      expect(await repo.workOnShoppingList("no-such-list", (l) => ({ entries: l.entries, answer: () => 1 }))).toBeNull();
+
+      await repo.revokeListKey(id, one.id);
+      expect(await repo.findListKey(first)).toBeNull();
+      expect((await repo.getShoppingList(id))?.history).toHaveLength(3);
+      await repo.revokeListKey(id, two.id);
+      expect((await repo.getShoppingList(id))?.history).toBeUndefined();
+      await repo.createListKey(id, "Three", first);
+      await repo.deleteShoppingList(id);
+      expect(await repo.findListKey(first)).toBeNull();
+      expect(await add(4, "same")).toBeNull();
+    });
+
     it("moves old todos into one private list, in order, exactly once", async () => {
       const [mine, theirs] = [`doer-${Math.random()}`, `doer-${Math.random()}`];
       const texts = ["a", "b", "c", "d"];

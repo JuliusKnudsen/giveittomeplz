@@ -11,9 +11,10 @@ import {
   type WishList,
   type WishUpdate,
 } from "../domain";
-import type { ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
+import type { ListKey, ListPerson, ShoppingEntry, ShoppingList } from "../shopping";
+import { updatedHistory } from "../shopping-history";
 import type { Todo } from "../todos";
-import type { NewListInput } from "./types";
+import type { ListWork, NewListInput } from "./types";
 
 /** `position` keeps todos that were added together in the order they were written. */
 export type TodoDoc = Omit<Todo, "id"> & { position: number };
@@ -53,8 +54,30 @@ export function touched(doc: ShoppingDoc, patch: Partial<ShoppingDoc>, timestamp
 export function changedShoppingDoc(doc: ShoppingDoc, change: (entries: ShoppingEntry[]) => ShoppingEntry[] | null, timestamp: string): ShoppingDoc | null {
   const entries = change(doc.entries);
   if (!entries) return null;
-  return JSON.stringify(entries) === JSON.stringify(doc.entries) ? doc : touched(doc, { entries }, timestamp);
+  return JSON.stringify(entries) === JSON.stringify(doc.entries) ? doc : withEntries(doc, entries, timestamp);
 }
+
+function withEntries(doc: ShoppingDoc, entries: ShoppingEntry[], timestamp: string): ShoppingDoc {
+  return touched(doc, { entries, ...(doc.history && { history: updatedHistory(doc.history, doc.entries, entries, timestamp) }) }, timestamp);
+}
+
+/** Does the work on the list as it is now. The document is the same object when nothing changed. */
+export function workedShoppingDoc<T>(id: string, doc: ShoppingDoc, work: ListWork<T>, timestamp: string): { next: ShoppingDoc; answer: T } {
+  const { entries, answer } = work({ id, ...doc }, timestamp);
+  const next = changedShoppingDoc(doc, () => entries, timestamp)!;
+  return { next, answer: answer({ id, ...next }) };
+}
+
+/** How long a repeated request gets the first answer. */
+export const ANSWER_KEPT_MS = 24 * 3600_000;
+
+/** Stored under the hash of the key's secret. */
+export interface ListKeyDoc extends ListKey {
+  listId: string;
+}
+
+export const toListKey = ({ id, name, createdAt, lastUsedAt }: ListKeyDoc): ListKey => ({ id, name, createdAt, lastUsedAt });
+export const byCreatedAt = (a: ListKey, b: ListKey) => a.createdAt.localeCompare(b.createdAt);
 
 /** Someone who is removed also loses the list from their overview. */
 export function withPerson(doc: ShoppingDoc, uid: string, person: ListPerson | null, timestamp: string): ShoppingDoc {
